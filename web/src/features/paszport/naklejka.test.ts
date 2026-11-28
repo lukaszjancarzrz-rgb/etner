@@ -36,7 +36,7 @@ function readQr(c: ReturnType<typeof fakeCanvas>, n: number): boolean[] {
 const data = { url: 'https://etner.example/p/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd#rekuperacja', numer: 'PSZ-2026-014', klient: 'Jan Kowalski', firma: { nazwa: 'ETNER', telefon: '600 000 000', www: 'etner.example' } };
 
 describe('naklejka', () => {
-  it('100×70 mm: piksele 800×560 (poziomo), QR = url, tekst', () => {
+  it('70×50 mm: piksele 560×400 (poziomo), QR = url, tekst', () => {
     const c = fakeCanvas();
     drawLabel(c, data);
     expect([c.width, c.height]).toEqual([...LABEL_PX]);

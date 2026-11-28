@@ -20,3 +20,4 @@ Owner 2026-11-25: Narzędzia – karta narzędzia (klik w nazwę/wiersz): miejsc
 Owner 2026-11-25: Narzędzia – tool card is view-only outside edit mode (edit data and service history only after „Edytuj narzędzia”); button renamed „Edytuj listy” → „Edytuj narzędzia” and moved next to search. Released (R86).
 Owner 2026-11-27: Zakres prac – paste image from clipboard (Ctrl+V) into the scope point form (usePicker.onPaste, images only; text pastes normally); hint in form description; e2e simulates paste. Released (R86).
 Owner 2026-11-28: Dziennik (zlecenie, lead) – paste image from clipboard (Ctrl+V) like Zakres prac; placeholder hint; e2e simulates paste. Task 26 badge test flaky in full file run (passes alone, also on baseline). Released (R86).
+Owner 2026-11-28: passport sticker 70×50 mm (560×400 px), same layout scaled by u = W/800, QR on whole pixels (qx rounded). Released (R86).

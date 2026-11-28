@@ -40,7 +40,7 @@ function useLogo(): HTMLCanvasElement | undefined {
 
 const canShareFiles = () => { try { return !!navigator.canShare?.({ files: [new File([''], 'n.png', { type: 'image/png' })] }); } catch { return false; } };
 
-/** Kod QR i naklejka (P8): podgląd 100×70 mm, udostępnij / pobierz / drukuj / arkusz A4, link; nowy link – admin. Biblioteka QR tylko w tym pakiecie. */
+/** Kod QR i naklejka (P8): podgląd 70×50 mm, udostępnij / pobierz / drukuj / arkusz A4, link; nowy link – admin. Biblioteka QR tylko w tym pakiecie. */
 export default function Naklejka({ passport, klient }: { passport: Rec; klient: string }) {
   const admin = useIsAdmin();
   const firma = useFirma();
@@ -66,14 +66,14 @@ export default function Naklejka({ passport, klient }: { passport: Rec; klient: 
 
   if (!url) return <p className="text-sm text-ink-2">Paszport nie ma aktywnego linku.{admin ? ' Utwórz nowy link poniżej.' : ' Poproś admina o nowy link.'}</p>;
   const [w, h] = LABEL_PX;
-  // podgląd poziomy (100×70 mm) nad przyciskami; na szerszym ekranie przyciski obok
+  // podgląd poziomy (70×50 mm) nad przyciskami; na szerszym ekranie przyciski obok
   return (
     <div className="grid gap-4 min-[700px]:grid-cols-[320px_minmax(0,1fr)] min-[700px]:items-start">
       <div className="rounded-[4px] border-2 border-dashed border-line bg-white p-2">
         <canvas ref={ref} role="img" aria-label={`Podgląd naklejki ${passport.numer}`} className="block h-auto w-full" style={{ aspectRatio: `${w} / ${h}` }} />
       </div>
       <div className="grid min-w-0 gap-2">
-        <p className="text-sm text-ink-2">Naklejka 100×70 mm</p>
+        <p className="text-sm text-ink-2">Naklejka 70×50 mm</p>
         <div className="grid grid-cols-2 gap-2">
           {canShareFiles() && <Button className="col-span-2" onClick={() => void file().then((f) => navigator.share({ files: [f], title: name })).catch(fail('Nie udostępniono obrazu'))}><ShareNetwork className="h-5 w-5" />Udostępnij obraz</Button>}
           <Button variant="secondary" className="col-span-2" onClick={() => void download().catch(fail('Nie pobrano obrazu'))}><DownloadSimple className="h-5 w-5" />Pobierz obraz</Button>
