@@ -58,7 +58,8 @@ export function Harmonogram({ route }: { route: Route }) {
   const desk = useDesk();
   const loading = useLoading();
   const t = today();
-  const anchor = validDay(route.param) ?? t;
+  // niedziela: domyślnie przyszły tydzień (od jutrzejszego poniedziałku) – właściciel 2026-11-29
+  const anchor = validDay(route.param) ?? (new Date(`${t}T12:00:00Z`).getUTCDay() === 0 ? addDays(t, 1) : t);
   const [view, setViewState] = useState<View>(readView);
   const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* prywatne okno */ } };
   const [layout, setLayoutState] = useState<Layout>(readLayout);
@@ -131,7 +132,8 @@ export function Harmonogram({ route }: { route: Route }) {
     <section className="mx-auto grid max-w-[1400px] gap-4 px-4 py-4 desk:px-8 desk:py-6">
       <CzasBanner />
       {mine && <WhereNext person={mine} entries={entries} ctx={ctx} />}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* telefon: pasek tygodnia przyklejony pod nagłówkiem – przy przewijaniu dni widać, który to tydzień */}
+      <div className={cn('flex flex-wrap items-center gap-2', !desk && 'sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 bg-bg/95 px-4 py-2 backdrop-blur')}>
         <div className="min-w-0 flex-1">{month ? <MonthNav day={anchor} today={t} /> : <WeekNav monday={monday} today={t} />}</div>
         {desk && <Segmented label="Układ" value={layout} onChange={setLayout} options={[{ v: 'wiersze', label: 'Osoby w wierszach' }, { v: 'kolumny', label: 'Osoby w kolumnach' }]} />}
         {desk && <Segmented label="Widok" value={view} onChange={setView} options={[{ v: 'tydzien', label: 'Tydzień' }, { v: 'miesiac', label: 'Miesiąc' }]} />}
@@ -205,18 +207,20 @@ const navGroup = 'flex h-11 shrink-0 divide-x divide-line overflow-hidden rounde
 const navBtn = 'grid w-11 place-items-center text-ink-2 transition-colors duration-150 hover:bg-ink/6 hover:text-ink focus-visible:outline-offset-[-2px]';
 
 /** Stały układ: [Dziś | ‹ | ›] etykieta (strzałki nie skaczą w obrębie widoku). */
-function NavRow({ back, here, slot, prev, next, labels, title, sub }: { back: string; here: boolean; slot: string; prev: string; next: string; labels: [string, string]; title: string; sub: string }) {
+function NavRow({ back, home, here, slot, prev, next, labels, title, sub, tone }: { back: string; home: string; here: boolean; slot: string; prev: string; next: string; labels: [string, string]; title: string; sub: string; tone?: 'teraz' | 'nast' | 'pop' | 'inny' }) {
   return (
     <div className="flex items-center gap-3">
       <div className={navGroup}>
         {/* widok już z dzisiejszym dniem: bez nawigacji, sam przewijamy */}
-        <a href="#harm" onClick={(e) => { if (here) { e.preventDefault(); goToday(); } else scrollToday = true; }}
+        <a href={home} onClick={(e) => { if (here) { e.preventDefault(); goToday(); } else scrollToday = true; }}
           className={cn('grid place-items-center px-3 text-sm font-semibold text-action transition-colors duration-150 hover:bg-action/8 focus-visible:outline-offset-[-2px]', slot)}>{back}</a>
         <a href={prev} aria-label={labels[0]} className={navBtn}><CaretLeft className="h-5 w-5" /></a>
         <a href={next} aria-label={labels[1]} className={navBtn}><CaretRight className="h-5 w-5" /></a>
       </div>
       <div className="min-w-0">
-        <p className="truncate text-base font-extrabold leading-tight first-letter:uppercase">{title}</p>
+        {/* znacznik tygodnia: kolorowa plakietka, żeby pracownik od razu widział, który tydzień ogląda */}
+        {tone ? <p className={cn('inline-block rounded-[4px] px-2 py-0.5 text-sm font-extrabold uppercase tracking-wide', tone === 'teraz' ? 'bg-action text-action-ink' : tone === 'nast' ? 'bg-ok text-ok-ink' : tone === 'pop' ? 'bg-ink/10 text-ink' : 'bg-ink/5 text-ink-2')}>{title}</p>
+          : <p className="truncate text-base font-extrabold leading-tight first-letter:uppercase">{title}</p>}
         <p className="text-sm text-ink-2 tabular-nums">{sub}</p>
       </div>
     </div>
@@ -227,8 +231,9 @@ function WeekNav({ monday, today: t }: { monday: string; today: string }) {
   const sun = addDays(monday, 6);
   const isNow = mondayOf(t) === monday;
   const range = `${Number(monday.slice(8))}.${monday.slice(5, 7)}-${Number(sun.slice(8))}.${sun.slice(5, 7)}.${sun.slice(0, 4)}`;
-  const title = isNow ? 'Ten tydzień' : mondayOf(addDays(t, 7)) === monday ? 'Następny tydzień' : mondayOf(addDays(t, -7)) === monday ? 'Poprzedni tydzień' : 'Tydzień';
-  return <NavRow slot="w-16" back="Dziś" here={isNow} prev={`#harm/${addDays(monday, -7)}`} next={`#harm/${addDays(monday, 7)}`} labels={['Poprzedni tydzień', 'Następny tydzień']} title={title} sub={range} />;
+  const tone = isNow ? 'teraz' : mondayOf(addDays(t, 7)) === monday ? 'nast' : mondayOf(addDays(t, -7)) === monday ? 'pop' : 'inny'; // każdy tydzień plakietką: stała wysokość, strzałki nie skaczą
+  const title = { teraz: 'Ten tydzień', nast: 'Następny tydzień', pop: 'Poprzedni tydzień', inny: 'Tydzień' }[tone];
+  return <NavRow slot="w-16" back="Dziś" home={`#harm/${t}`} here={isNow} tone={tone} prev={`#harm/${addDays(monday, -7)}`} next={`#harm/${addDays(monday, 7)}`} labels={['Poprzedni tydzień', 'Następny tydzień']} title={title} sub={range} />;
 }
 
 const MONTH = new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -239,7 +244,7 @@ function MonthNav({ day, today: t }: { day: string; today: string }) {
   const prev = `${addDays(first, -1).slice(0, 7)}-01`;
   const next = addDays(monthDays(day).at(-1)!, 1);
   const isNow = t.slice(0, 7) === day.slice(0, 7);
-  return <NavRow slot="w-28" back={isNow ? 'Dziś' : 'Ten miesiąc'} here={isNow} prev={`#harm/${prev}`} next={`#harm/${next}`} labels={['Poprzedni miesiąc', 'Następny miesiąc']} title={monthName(day)} sub={isNow ? 'Ten miesiąc' : 'Miesiąc'} />;
+  return <NavRow slot="w-28" back={isNow ? 'Dziś' : 'Ten miesiąc'} home={`#harm/${t}`} here={isNow} prev={`#harm/${prev}`} next={`#harm/${next}`} labels={['Poprzedni miesiąc', 'Następny miesiąc']} title={monthName(day)} sub={isNow ? 'Ten miesiąc' : 'Miesiąc'} />;
 }
 
 /** Dziś i dzień, od którego szuka „Gdzie jedziesz”; przeliczane co minutę i po powrocie aplikacji z tła (16:00, północ). */

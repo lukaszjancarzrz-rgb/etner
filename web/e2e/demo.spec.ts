@@ -56,7 +56,7 @@ test('demo: zlecenie, dziennik ze zdjęciem, harmonogram, zakupy', async ({ page
   await expect(viewer).toBeHidden();
 
   // Harmonogram: komórka → szkic → zatwierdzenie → zapisana
-  await page.goto('/#harm');
+  await page.goto(`/#harm/${dayOf(new Date())}`); // od bieżącego tygodnia (w niedzielę #harm pokazuje już następny)
   await page.getByRole('link', { name: 'Następny tydzień' }).click();
   await expect(page.getByText('Następny tydzień', { exact: true })).toBeVisible();
   const who = info.project.name.startsWith('iPhone') ? 'Kamil Zięba' : 'Adam Pająk';
@@ -150,13 +150,14 @@ test('harmonogram: jedno zlecenie dwóm osobom na 3 dni robocze, admin bez wiers
 
 test('harmonogram: strzałki w miejscu, „Dziś” wraca do bieżącego tygodnia i przewija do dziś', async ({ page }) => {
   const t = dayOf(new Date());
+  const niedziela = new Date(`${t}T12:00:00Z`).getUTCDay() === 0; // w niedzielę domyślnie następny tydzień
   await loginAdmin(page);
-  await expect(page.getByText('Ten tydzień', { exact: true })).toBeVisible();
+  await expect(page.getByText(niedziela ? 'Następny tydzień' : 'Ten tydzień', { exact: true })).toBeVisible();
   const next = page.getByRole('link', { name: 'Następny tydzień' });
   const before = await next.boundingBox();
   await next.click();
   await page.getByRole('link', { name: 'Następny tydzień' }).click();
-  await expect(page).toHaveURL(new RegExp(`#harm/${addDays(mondayOf(t), 14)}$`));
+  await expect(page).toHaveURL(new RegExp(`#harm/${addDays(mondayOf(t), niedziela ? 21 : 14)}$`));
   const dzis = page.getByRole('link', { name: 'Dziś', exact: true });
   await expect(dzis).toBeVisible();
   expect(await page.getByRole('link', { name: 'Następny tydzień' }).boundingBox()).toEqual(before); // strzałki nie skaczą
@@ -167,7 +168,7 @@ test('harmonogram: strzałki w miejscu, „Dziś” wraca do bieżącego tygodni
   // w bieżącym tygodniu „Dziś” też jest: przewija do dzisiejszego dnia i daje mu fokus
   await page.mouse.wheel(0, 2000);
   await page.getByRole('link', { name: 'Dziś', exact: true }).click();
-  await expect(page).toHaveURL(/#harm$/);
+  await expect(page).toHaveURL(new RegExp(`#harm/${t}$`)); // „Dziś” = bieżący tydzień (też w niedzielę)
   await expect(page.locator(`[data-day="${t}"]`)).toBeInViewport();
   await expect(page.locator(`[data-day="${t}"]`)).toBeFocused();
 });
@@ -259,6 +260,7 @@ test('harmonogram: układ „osoby w kolumnach” (dni w wierszach) na komputerz
   const t = dayOf(new Date());
   const d = addDays(mondayOf(t), 65); // środa za 9 tygodni: tydzień bez danych demo
   await loginAdmin(page);
+  await page.goto(`/#harm/${t}`); // bieżący tydzień (w niedzielę #harm pokazuje następny)
   await page.getByRole('radio', { name: 'Osoby w kolumnach' }).click();
   await expect(page.locator(`th[scope="row"][data-day="${t}"]`)).toBeVisible();
   await expect(page.locator('[data-cell$="|Bartek Gawlik"]')).toHaveCount(7);
