@@ -7,9 +7,9 @@ import { createVia, updateVia } from '../../core/write.js';
 const blad = (t: string) => (e: Error) => toast(t, { body: e.message, tone: 'error' });
 const mojeTrwajace = (s: { all(e: string): Rec[] }, userId: string) => s.all('time_entries').filter((r) => r.userId === userId && !r.do && !r.deletedAt);
 
-/** Start (serwer sam zatrzymuje trwający wpis o tej godzinie – zmiana zlecenia to ponowny start). */
-export function start(userId: string, personId: string, jobId: string | null, dzien: string): void {
-  const at = new Date().toISOString();
+/** Start (serwer sam zatrzymuje trwający wpis o tej godzinie – zmiana zlecenia to ponowny start); `od` = wybrana godzina startu, domyślnie teraz. */
+export function start(userId: string, personId: string, jobId: string | null, dzien: string, od?: string): void {
+  const at = od ?? new Date().toISOString();
   const id = `tmp-${newId()}`;
   void createVia('time_entries', {
     kind: 'czas-start', url: '/api/time/start', method: 'POST', body: { at, jobId },

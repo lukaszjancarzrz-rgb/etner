@@ -1,10 +1,11 @@
-import { addDays, fmtMinuty, godzinaPl, limitStopu, mondayOf, PRZYPOMNIENIE_MIN, wOknieEdycji, oknoEdycjiOd } from '@etner/shared';
+import { addDays, chwilaPl, fmtMinuty, godzinaPl, limitStopu, mondayOf, PRZYPOMNIENIE_MIN, wOknieEdycji, oknoEdycjiOd } from '@etner/shared';
 import { Play, Plus, Stop, Swap, Timer as TimerIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { dayLong, dayShort, today, useIsAdmin, useMe } from '../../core/data.js';
 import type { Rec } from '../../core/store.js';
 import { Empty, Panel } from '../../core/ui/bits.js';
 import { Button } from '../../core/ui/button.js';
+import { Field, Input } from '../../core/ui/input.js';
 import { cn } from '../../core/ui/cn.js';
 import { useMojaOsoba, useNow, useOpisZlecenia, useWpisy, useZlecaniaDnia } from './dane.js';
 import { licznik, minuty, sumaMinut, trwajacy, wgDni } from './model.js';
@@ -35,13 +36,17 @@ function Licznik({ personId }: { personId: string }) {
   const [w, setW] = useWybrane(plan);
   const [zmiana, setZmiana] = useState(false);
   const [stop, setStop] = useState(false);
+  const [wybor, setWybor] = useState<null | 'menu' | 'godzina'>(null); // START: od teraz albo od wybranej godziny
+  const [godz, setGodz] = useState('');
   const dzis = today();
   const nowIso = new Date(now).toISOString();
   const mine = wpisy.filter((e) => e.personId === personId);
   const dzisMin = sumaMinut(mine.filter((e) => e.dzien === dzis), nowIso);
   const tydz = sumaMinut(mine.filter((e) => e.dzien >= mondayOf(dzis) && e.dzien <= addDays(mondayOf(dzis), 6)), nowIso);
   const job = wybraneId(w);
-  const zacznij = () => { if (job === undefined) return; start(me.id, personId, job, today()); setZmiana(false); };
+  const zacznij = (od?: string) => { if (job === undefined) return; start(me.id, personId, job, today(), od); setZmiana(false); setWybor(null); };
+  const odIso = godz ? chwilaPl(dzis, godz) : '';
+  const bladGodz = !godz ? 'Wpisz godzinę startu' : Date.parse(odIso) > now ? 'Godzina startu nie może być w przyszłości' : '';
   const razem = <p className="text-center text-sm text-ink-2">Dziś: {fmtMinuty(dzisMin)} · ten tydzień: {fmtMinuty(tydz)}</p>;
 
   if (!r) {
@@ -51,9 +56,24 @@ function Licznik({ personId }: { personId: string }) {
           <p className="text-sm text-ink-2">{dayLong(dzis)} · w harmonogramie:</p>
           <WyborZlecenia plan={plan} w={w} onChange={setW} name="zlecenie-start" />
         </Panel>
-        <button type="button" onClick={zacznij} disabled={job === undefined} className="flex h-[120px] w-full items-center justify-center gap-3 rounded-[6px] bg-ok text-3xl font-extrabold text-ok-ink transition-[filter] hover:brightness-110 active:brightness-95 disabled:opacity-50">
-          <Play className="h-9 w-9" weight="fill" aria-hidden />START
-        </button>
+        {!wybor ? (
+          <button type="button" onClick={() => { setWybor('menu'); setGodz(godzinaPl(nowIso).padStart(5, '0')); }} disabled={job === undefined} className="flex h-[120px] w-full items-center justify-center gap-3 rounded-[6px] bg-ok text-3xl font-extrabold text-ok-ink transition-[filter] hover:brightness-110 active:brightness-95 disabled:opacity-50">
+            <Play className="h-9 w-9" weight="fill" aria-hidden />START
+          </button>
+        ) : (
+          <Panel className="grid gap-3 border-l-4 border-l-ok p-4" aria-label="Start pracy">
+            <button type="button" onClick={() => zacznij()} className="flex h-20 w-full items-center justify-center gap-3 rounded-[6px] bg-ok text-2xl font-extrabold text-ok-ink transition-[filter] hover:brightness-110 active:brightness-95">
+              <Play className="h-7 w-7" weight="fill" aria-hidden />Start od teraz
+            </button>
+            {wybor === 'menu' ? <Button variant="secondary" onClick={() => setWybor('godzina')}>Wybierz godzinę startu</Button> : (
+              <div className="grid gap-3">
+                <Field label="Godzina startu (dziś)" error={godz && bladGodz ? bladGodz : undefined}>{(id, d) => <Input id={id} aria-describedby={d} type="time" value={godz} onChange={(e) => setGodz(e.target.value)} className="text-lg" />}</Field>
+                <Button onClick={() => zacznij(odIso)} disabled={!!bladGodz}><Play className="h-5 w-5" weight="fill" aria-hidden />Start od {godz || '…'}</Button>
+              </div>
+            )}
+            <Button variant="ghost" onClick={() => setWybor(null)}>Anuluj</Button>
+          </Panel>
+        )}
         {razem}
       </div>
     );
@@ -73,7 +93,7 @@ function Licznik({ personId }: { personId: string }) {
         <Panel className="grid gap-3 p-4">
           <p className="text-sm text-ink-2">Przełącz na zlecenie (obecny wpis zostanie zakończony):</p>
           <WyborZlecenia plan={plan} w={w} onChange={setW} name="zlecenie-zmiana" />
-          <div className="grid grid-cols-2 gap-3"><Button variant="secondary" onClick={() => setZmiana(false)}>Wróć</Button><Button onClick={zacznij} disabled={job === undefined}>Przełącz</Button></div>
+          <div className="grid grid-cols-2 gap-3"><Button variant="secondary" onClick={() => setZmiana(false)}>Wróć</Button><Button onClick={() => zacznij()} disabled={job === undefined}>Przełącz</Button></div>
         </Panel>
       ) : <Button variant="secondary" onClick={() => setZmiana(true)}><Swap className="h-5 w-5" aria-hidden />Zmień zlecenie</Button>}
       <button type="button" onClick={() => setStop(true)} className="flex h-[120px] w-full items-center justify-center gap-3 rounded-[6px] bg-danger text-3xl font-extrabold text-danger-ink transition-[filter] hover:brightness-110 active:brightness-95">

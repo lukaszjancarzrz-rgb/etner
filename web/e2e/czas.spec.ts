@@ -11,6 +11,12 @@ test('czasomierz: pracownik Start/Stop, wpis w „Moje godziny”, admin widzi g
   await page.goto('/#czas');
   await expect(page.getByRole('heading', { name: 'Czasomierz', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: /START/ }).click();
+  // wybór godziny startu: przyszła godzina zablokowana; „Start od teraz” zaczyna od razu
+  await page.getByRole('button', { name: 'Wybierz godzinę startu' }).click();
+  await page.getByLabel('Godzina startu (dziś)').fill('23:59');
+  await expect(page.getByText('Godzina startu nie może być w przyszłości')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Start od 23:59/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Start od teraz' }).click();
   await expect(page.getByText(/Pracujesz od/)).toBeVisible();
   await page.getByRole('button', { name: /STOP/ }).click();
   await expect(page.getByRole('heading', { name: 'Zakończyć pracę?' })).toBeVisible();
