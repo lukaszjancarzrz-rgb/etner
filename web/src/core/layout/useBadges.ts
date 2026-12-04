@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { autaCount, changedDays, freshByJob, leadyCount, naJutroCount, serwisCount, unseenDays, zadaniaCount, zakupyCount } from '../badges.js';
+import { autaCount, godzinaTeraz, changedDays, freshByJob, leadyCount, naJutroCount, serwisCount, unseenDays, zadaniaCount, zakupyCount } from '../badges.js';
 import { addDays } from '@etner/shared';
 import { daySeenAt, DAY_SEEN_KEEP, ensureSeenBase, seenFor, today, uploadSeen, useDict, useMe, useSeenVersion, useStatusGroup } from '../data.js';
 import { useEntities } from '../store.js';
@@ -54,7 +54,7 @@ export function useBadges(): Record<string, number> {
     const admin = me.role === 'admin';
     const auta = autaCount(withoutEchoes(faults, ['carId', 'opis', 'by'])); // tymczasowa kopia wysłanej usterki liczyłaby się podwójnie
     return {
-      jutro: naJutroCount(checklists, day, me, off.map((d) => d.wartosc as string)),
+      jutro: naJutroCount(checklists, day, me, off.map((d) => d.wartosc as string), godzinaTeraz()),
       harm,
       zl: freshByJob(jobs, entries, scope, me.id, seenFor(me.id), admin, pumble).size,
       zakupy: zakupyCount(shopping, first, admin),

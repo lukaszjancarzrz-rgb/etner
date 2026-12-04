@@ -1,4 +1,4 @@
-import { nextWorkday } from '@etner/shared';
+import { godzinaPl, isWorkday, nextWorkday } from '@etner/shared';
 import type { Rec } from './store.js';
 import { isDone } from '../features/zadania/model.js';
 import { isOverdue } from '../features/leady/model.js';
@@ -37,9 +37,19 @@ export function freshByJob(jobs: Rec[], entries: Rec[], scope: Rec[], meId: stri
 }
 
 /** Na jutro: niezabrane na następny dzień roboczy (Warszawa); pracownik tylko swojej ekipy, admin wszystkich. */
-export function naJutroCount(items: Rec[], today: string, me: { role: string; ekipa?: string | null } | null | undefined, extraOff: string[] = []): number {
+/** Godzina w Warszawie (0–23). */
+export const godzinaTeraz = (): number => Number(godzinaPl(new Date().toISOString()).split(':')[0]);
+
+/**
+ * Dzień listy „na jutro” (właściciel 2026-12-04): do 10:00 dnia roboczego – dzisiejsza (rano na magazynie odznaczają to, co wpisali wczoraj),
+ * potem następny dzień roboczy.
+ */
+export const dzienNaJutro = (today: string, extraOff: string[] = [], godz = godzinaTeraz()): string =>
+  godz < 10 && isWorkday(today, extraOff) === 1 ? today : nextWorkday(today, extraOff);
+
+export function naJutroCount(items: Rec[], today: string, me: { role: string; ekipa?: string | null } | null | undefined, extraOff: string[] = [], godz = 12): number {
   if (!me) return 0;
-  const jutro = nextWorkday(today, extraOff);
+  const jutro = dzienNaJutro(today, extraOff, godz);
   return items.filter((i) => !i.zabrane && i.dzien === jutro && (me.role === 'admin' || i.ekipa === me.ekipa)).length;
 }
 

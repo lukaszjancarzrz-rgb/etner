@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autaCount, badgeText, changedDays, freshByJob, leadyCount, naJutroCount, staleDayKeys, ViewedDays, unseenDays, zadaniaCount, zakupyCount, badgeLabel, serwisCount } from './badges.js';
+import { autaCount, badgeText, changedDays, freshByJob, leadyCount, naJutroCount, staleDayKeys, ViewedDays, unseenDays, zadaniaCount, zakupyCount, badgeLabel, serwisCount , dzienNaJutro } from './badges.js';
 
 const T0 = '2026-10-21T08:00:00.000Z', T1 = '2026-10-21T09:00:00.000Z', T2 = '2026-10-21T10:00:00.000Z';
 const r = (o: Record<string, unknown>) => ({ id: Math.random().toString(36), createdAt: T0, updatedAt: T0, ...o }) as any;
@@ -53,6 +53,11 @@ describe('liczniki w menu', () => {
     const mon = [r({ dzien: '2026-10-24', ekipa: 'A', zabrane: false }), r({ dzien: '2026-10-26', ekipa: 'A', zabrane: false })];
     expect(naJutroCount(mon, '2026-10-23', { role: 'admin' })).toBe(1);
     expect(naJutroCount(mon, '2026-10-23', { role: 'admin' }, ['2026-10-26'])).toBe(0);
+    // do 10:00 dnia roboczego: dzisiejsza lista (rano odznaczają na magazynie); w sobotę rano – poniedziałek
+    const dzis = [r({ dzien: '2026-10-21', ekipa: 'A', zabrane: false }), r({ dzien: '2026-10-22', ekipa: 'A', zabrane: false }), r({ dzien: '2026-10-22', ekipa: 'A', zabrane: false })];
+    expect(naJutroCount(dzis, '2026-10-21', { role: 'admin' }, [], 9)).toBe(1);
+    expect(naJutroCount(dzis, '2026-10-21', { role: 'admin' }, [], 10)).toBe(2);
+    expect(dzienNaJutro('2026-10-24', [], 8)).toBe('2026-10-26');
   });
 
   it('changedDays i unseenDays: mój wiersz (admin bez wiersza: wszyscy), bez własnych zmian; dzień widziany po zmianie znika', () => {

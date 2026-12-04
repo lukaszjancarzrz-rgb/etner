@@ -1,5 +1,6 @@
 import { CaretLeft, CaretRight, Check, ListChecks, PencilSimple, Plus, SunHorizon, Trash, Wrench, X } from '@phosphor-icons/react';
-import { addDays, nextWorkday } from '@etner/shared';
+import { addDays } from '@etner/shared';
+import { dzienNaJutro } from '../../core/badges.js';
 import { useEffect, useMemo, useState } from 'react';
 import { dayLong, fmtWhen, today, useDict, useIsAdmin, useLoading, useMe, useNames } from '../../core/data.js';
 import { outbox } from '../../core/outbox.js';
@@ -34,10 +35,10 @@ export function NaJutro({ route }: { route: Route }) {
   const raw = useEntities('checklists');
   const items = useMemo(() => withoutEchoes(raw, ['ekipa', 'dzien', 'tekst']), [raw]);
   const off = useDict('dzien_wolny');
-  const next = nextWorkday(today(), off.map((d) => d.wartosc as string));
+  const next = dzienNaJutro(today(), off.map((d) => d.wartosc as string)); // do 10:00 dzisiejsza lista, potem następny dzień roboczy
   const [crewSel, setCrew] = useState<string>();
   const [picked, setDay] = useState<string>();
-  const day = picked ?? next; // bez wyboru: następny dzień roboczy (dni wolne mogą dojść po wczytaniu)
+  const day = picked ?? next; // bez wyboru: patrz `next` (dni wolne mogą dojść po wczytaniu)
   const [flash, setFlash] = useState<string>();
   const hl = route.highlight;
   const hlItem = hl ? items.find((i) => i.id === hl) : undefined;
@@ -78,7 +79,7 @@ export function NaJutro({ route }: { route: Route }) {
             <span className="min-w-0 [overflow-wrap:anywhere]">{r.auto} w naprawie – {r.opis}</span>
           </a>
         ))}
-        {day !== next && <Button variant="ghost" size="sm" className="justify-self-center text-action" onClick={() => setDay(undefined)}>{next === addDays(today(), 1) ? 'Wróć do jutra' : 'Wróć do następnego dnia roboczego'}</Button>}
+        {day !== next && <Button variant="ghost" size="sm" className="justify-self-center text-action" onClick={() => setDay(undefined)}>{next === today() ? 'Wróć do dzisiejszej listy' : next === addDays(today(), 1) ? 'Wróć do jutra' : 'Wróć do następnego dnia roboczego'}</Button>}
       </div>
 
       <div className="grid gap-2">

@@ -415,9 +415,10 @@ test('licznik „Na jutro” w menu pokazuje niezabrane rzeczy pracownika', asyn
   await page.goto('/');
   await page.getByRole('button', { name: /Bartek Gawlik/ }).click();
   await expect(page.getByRole('heading', { name: 'Gdzie jedziesz' })).toBeVisible();
-  // demo: ekipa Bartka ma 2 rzeczy na dziś (jedna zabrana) i 2 na jutro; licznik liczy tylko jutro
+  // demo: ekipa Bartka ma 2 rzeczy na dziś (jedna zabrana) i 2 na jutro; licznik liczy listę dnia jak NaJutro.tsx: do 10:00 dnia roboczego dzisiejszą
+  const rano = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' }).format(new Date())) < 10 && isWorkday(dayOf(new Date()), []) === 1;
   const nav = page.getByRole('navigation', { name: 'Menu' }).filter({ visible: true });
-  await expect(nav.getByRole('link', { name: 'Na jutro, 2 nowe' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: `Na jutro, ${rano ? 1 : 2} nowe` })).toBeVisible();
   // pracownik: Zakupy bez licznika; na telefonie w Więcej (dolny pasek: Harmonogram, Na jutro, Zlecenia, Czasomierz, Więcej)
   if (info.project.name.startsWith('iPhone')) {
     await expect(nav.getByRole('listitem')).toHaveCount(5);
