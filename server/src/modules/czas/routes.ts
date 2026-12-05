@@ -68,7 +68,8 @@ export function routes(app: Hono, deps: AppDeps): void {
     if (!r && svc.removed(db, c.req.param('id'))) return c.json({ ok: true });
     if (!r) throw notFound();
     mayEdit(c, r);
-    if (!can(me(c), 'admin') && r.zrodlo !== 'reczny') throw forbidden('Wpisu z czasomierza nie usuniesz – popraw godziny.');
+    // pracownik usuwa własne wpisy (też z czasomierza, np. przypadkowe 0 min – właściciel 2026-12-05), ale nie trwający
+    if (!can(me(c), 'admin') && !r.do) throw forbidden('Wpis trwa – najpierw zatrzymaj czasomierz.');
     if (!can(me(c), 'admin') && r.createdBy !== me(c).id) throw forbidden('Ten wpis dodało biuro – usunąć może tylko biuro.');
     svc.remove(db, me(c).id, r);
     return c.json({ ok: true });

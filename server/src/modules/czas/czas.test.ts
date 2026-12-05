@@ -75,7 +75,7 @@ describe('czasomierz', () => {
     expect((await call(worker, 'POST', '/api/time/stop', { at: pl('18:19') })).json).toEqual({ ok: true }); // nic nie trwa
   });
 
-  it('wpis ręczny i poprawki tylko z tego i poprzedniego tygodnia; usuwanie: pracownik tylko ręczne', async () => {
+  it('wpis ręczny i poprawki tylko z tego i poprzedniego tygodnia; usuwanie: pracownik własne zakończone (też z czasomierza), nie cudze ani trwające', async () => {
     const { call, worker, worker2, admin, set, J } = await setup();
     set('12:00', '2026-11-18');
     const stary = await call(worker, 'POST', '/api/time-entries', { od: pl('08:00', '2026-11-06'), do: pl('12:00', '2026-11-06'), jobId: null });
@@ -87,9 +87,12 @@ describe('czasomierz', () => {
     expect((await call(worker, 'PUT', `/api/time-entries/${r.json.id}`, { do: pl('13:00', '2026-11-10') })).json.do).toBe(pl('13:00', '2026-11-10'));
     expect((await call(admin, 'POST', '/api/time-entries', { od: pl('08:00', '2026-11-02'), do: pl('09:00', '2026-11-02'), jobId: null })).status).toBe(400); // admin bez kolumny
     const t = await call(worker, 'POST', '/api/time/start', { at: pl('11:00', '2026-11-18'), jobId: null });
-    expect((await call(worker, 'DELETE', `/api/time-entries/${t.json.id}`)).status).toBe(403);
+    expect((await call(worker, 'DELETE', `/api/time-entries/${t.json.id}`)).status).toBe(403); // trwa
+    await call(worker, 'POST', '/api/time/stop', { at: pl('11:00', '2026-11-18') }); // przypadkowy wpis ~0 min
+    expect((await call(worker2, 'DELETE', `/api/time-entries/${t.json.id}`)).status).toBe(403); // cudzy
+    expect((await call(worker, 'DELETE', `/api/time-entries/${t.json.id}`)).status).toBe(200); // własny z czasomierza
     expect((await call(worker, 'DELETE', `/api/time-entries/${r.json.id}`)).status).toBe(200);
-    expect((await call(admin, 'DELETE', `/api/time-entries/${t.json.id}`)).status).toBe(200);
+    expect((await call(admin, 'DELETE', `/api/time-entries/${t.json.id}`)).status).toBe(200); // już usunięty – powtórka
   });
 
   it('zły zegar telefonu i nieznane zlecenie', async () => {

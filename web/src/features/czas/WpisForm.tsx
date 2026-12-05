@@ -10,7 +10,7 @@ import { Field, Input } from '../../core/ui/input.js';
 import { Select } from '../../core/ui/select.js';
 import { Dialog, Sheet } from '../../core/ui/sheet.js';
 import { toast } from '../../core/ui/toast.js';
-import { hhmm, doSprawdzenia, reczny } from './model.js';
+import { hhmm, doSprawdzenia } from './model.js';
 import { useWybor } from './ui.js';
 import { dodaj, popraw, usun } from './zapis.js';
 
@@ -55,7 +55,7 @@ export function WpisForm({ entry, personId, admin, onClose }: { entry?: Rec; per
     onClose();
   };
   const usunWpis = () => { if (entry) void usun(entry.id).catch(blad('Nie usunięto wpisu')); onClose(); };
-  const mozeUsunac = !!entry && (admin || reczny(entry));
+  const mozeUsunac = !!entry && (admin || (!!entry.do && entry.createdBy === me?.id)); // własny, zakończony (też z czasomierza)
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
