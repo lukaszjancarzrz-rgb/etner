@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -197,4 +198,21 @@ test('karta zlecenia otwarta przy wylogowaniu: drugi admin logujący się na tym
   expect(new URL(page.url()).hash).toBe(card);
   const entry = page.locator('li[id^="e-"]', { hasText: tag });
   await expect(entry.getByText('nowe', { exact: true })).toBeVisible();
+});
+
+test('dziennik: wiele zdjęć we wpisie – 5 miniatur i „+N”, rozwinięcie i zwinięcie', async ({ page }, info) => {
+  const tekst = `E2E folder ${info.project.name} ${Date.now() % 100000}`;
+  await login(page, 'Tomasz Wrona');
+  await page.goto('/#zl');
+  await page.getByRole('link', { name: /Józef Bukowski/ }).first().click();
+  await page.getByPlaceholder('Co zrobiono, czego brakuje').fill(tekst);
+  await page.locator('input[data-gallery]').setInputFiles(Array.from({ length: 7 }, (_, i) => ({ name: `f${i}.jpg`, mimeType: 'image/jpeg', buffer: readFileSync(photo) })));
+  await page.getByRole('button', { name: 'Dodaj wpis' }).click();
+  const entry = page.locator('li[id^="e-"]', { hasText: tekst });
+  await expect(entry.getByRole('button', { name: 'Pokaż wszystkie zdjęcia (7)' })).toHaveText('+2');
+  await expect(entry.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(5);
+  await entry.getByRole('button', { name: 'Pokaż wszystkie zdjęcia (7)' }).click();
+  await expect(entry.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(7);
+  await entry.getByRole('button', { name: 'Zwiń zdjęcia' }).press('Enter'); // telefon: przycisk bywa pod dolnym menu
+  await expect(entry.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(5);
 });

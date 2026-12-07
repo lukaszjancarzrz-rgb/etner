@@ -11,6 +11,9 @@ import { cn } from '../../core/ui/cn.js';
 import { toast } from '../../core/ui/toast.js';
 import { createVia, tmpId, updateVia, withoutEchoes } from '../../core/write.js';
 import { Viewer } from './Viewer.js';
+
+// telefon 3 kolumny: przy mniejszych kafelkach „oko” (dla klienta) zasłaniałoby środek zdjęcia
+const ZDJ = 6; // tyle kafelków zdjęć we wpisie bez rozwijania (5 miniatur + „+N”): telefon 2 rzędy, komputer 1
 import { Avatar } from '../../core/ui/avatar.js';
 import { Select } from '../../core/ui/select.js';
 import { TYP_LABEL, typOptions } from '../paszport/model.js';
@@ -34,6 +37,8 @@ export function Diary({ ownerType, ownerId, highlight, disabled, since }: { owne
   }, [atts, entries]);
   const photos = useMemo(() => entries.flatMap((e) => (byEntry.get(e.id) ?? []).filter((a) => a.rodzaj === 'zdjecie')), [entries, byEntry]);
   const [view, setView] = useState<number | null>(null);
+  const [rozwiniete, setRozwiniete] = useState<Set<string>>(new Set()); // wpisy z rozwiniętymi zdjęciami (domyślnie „folder”: kilka miniatur i +N)
+  const przelacz = (id: string) => setRozwiniete((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [flash, setFlash] = useState<string | undefined>();
   const me = useMe();
   const canDelete = (e: Rec) => admin || (!!me && e.authorId === me.id); // serwer sprawdza to samo
@@ -65,6 +70,9 @@ export function Diary({ ownerType, ownerId, highlight, disabled, since }: { owne
           const files = byEntry.get(e.id) ?? [];
           const imgs = files.filter((a) => a.rodzaj === 'zdjecie');
           const docs = files.filter((a) => a.rodzaj !== 'zdjecie');
+          // właściciel 2026-12-07: przy wielu zdjęciach wpis pokazuje 5 miniatur i kafelek „+N” (folder), reszta po kliknięciu
+          const zwin = imgs.length > ZDJ && !rozwiniete.has(e.id);
+          const widoczne = zwin ? imgs.slice(0, ZDJ - 1) : imgs;
           return (
             <li key={e.id} id={`e-${e.id}`} className={cn('scroll-mt-24 rounded-[4px] border bg-card p-4 transition-[box-shadow,border-color] duration-300', flash === e.id ? 'border-ok ring-4 ring-ok/25' : 'border-line')}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -73,8 +81,8 @@ export function Diary({ ownerType, ownerId, highlight, disabled, since }: { owne
               </div>
               {e.tekst && <p className={cn('mt-1.5 max-w-[70ch] whitespace-pre-wrap', !e.authorId && 'text-ink-2')}>{e.tekst}</p>}
               {imgs.length > 0 && (
-                <ul className="mt-3 grid grid-cols-3 gap-2 @min-[30rem]:grid-cols-4 @min-[40rem]:grid-cols-5">
-                  {imgs.map((a) => (
+                <ul className="mt-3 grid grid-cols-3 gap-2 @min-[30rem]:grid-cols-6 @min-[40rem]:grid-cols-8" aria-label={`Zdjęcia: ${imgs.length}`}>
+                  {widoczne.map((a) => (
                     <li key={a.id} className="relative">
                       <button type="button" onClick={() => setView(photos.indexOf(a))} className="block w-full overflow-hidden rounded-[4px] bg-line/50" aria-label={`Zdjęcie ${a.nazwa ?? ''}, powiększ`}>
                         <img src={fileUrl(a, 'thumb')} alt="" loading="lazy" decoding="async" width={160} height={160} className="aspect-square h-auto w-full object-cover" />
@@ -83,8 +91,13 @@ export function Diary({ ownerType, ownerId, highlight, disabled, since }: { owne
                         : a.dlaKlienta && <span className="pointer-events-none absolute bottom-1 left-1 grid h-6 w-6 place-items-center rounded-full bg-ok text-ok-ink" title="Widoczne dla klienta"><Eye className="h-3.5 w-3.5" weight="bold" /></span>)}
                     </li>
                   ))}
+                  {zwin && (
+                    <li><button type="button" onClick={() => przelacz(e.id)} aria-label={`Pokaż wszystkie zdjęcia (${imgs.length})`}
+                      className="grid aspect-square w-full place-items-center rounded-[4px] border border-line bg-bg text-lg font-extrabold text-action hover:bg-action/8">+{imgs.length - widoczne.length}</button></li>
+                  )}
                 </ul>
               )}
+              {imgs.length > ZDJ && !zwin && <button type="button" onClick={() => przelacz(e.id)} className="mt-2 text-sm font-semibold text-action hover:underline">Zwiń zdjęcia</button>}
               {docs.map((a) => (
                 <div key={a.id} className="mt-2 flex flex-wrap items-center gap-2">
                   <a href={fileUrl(a, 'orig')} target="_blank" rel="noreferrer" className="inline-flex h-11 min-w-0 items-center gap-2 rounded-[4px] border border-line px-4 text-sm font-semibold"><FilePdf className="h-5 w-5 shrink-0" /><span className="truncate">{a.nazwa}</span></a>

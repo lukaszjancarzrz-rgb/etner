@@ -26,3 +26,4 @@ Owner 2026-12-02: Czasomierz START – choice „Start od teraz” or „Wybierz
 Owner 2026-12-04: Na jutro – until 10:00 (Warsaw) on a working day the default list (and menu badge) is today’s, then the next working day (dzienNaJutro in core/badges.ts); e2e time-of-day aware. Released (R86).
 Owner 2026-12-05: Czasomierz – worker may delete own finished entries also from the timer (e.g. accidental 0 min), within the edit window; running entries and office-added entries not. Released (R86).
 Owner 2026-12-07: file limit per diary entry / scope point / passport service entry 30 → 50 (picker + schemas). Released (R86).
+Owner 2026-12-07: Dziennik – entries with more than 6 photos show 5 thumbnails and a „+N” tile („Pokaż wszystkie zdjęcia”), „Zwiń zdjęcia” collapses; desktop smaller tiles (6–8 per row), phone stays 3 columns (client-visibility eye toggle would cover photo centre on smaller tiles); viewer still swipes all photos; e2e added. Released (R86).
