@@ -44,6 +44,7 @@ export default function Rozliczenie({ jobId }: { jobId: string }) {
               <li key={r.id}><button type="button" onClick={() => openRevenue({ revenue: r })} className="inline-flex min-h-11 items-center gap-2 rounded-[4px] border border-line px-3 text-sm font-semibold hover:border-ink-2 desk:min-h-9">
                 {r.nrFaktury || SPOSOB_LABEL[r.sposob as Sposob]} · <span className="tabular-nums">{fmtZl(r.kwotaGr as number)}</span></button></li>
             ))}
+            <li><Button variant="secondary" size="sm" className="min-h-11 desk:min-h-9" onClick={dodaj}><Plus className="h-4 w-4" weight="bold" />Kolejny przychód</Button></li>
           </ul>
           <div className="grid gap-2">
             <Wiersz k="Przychód netto" v={w.przychod} />

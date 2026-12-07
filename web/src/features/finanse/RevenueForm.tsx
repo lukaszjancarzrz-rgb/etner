@@ -54,6 +54,9 @@ export function RevenueForm({ revenue, prefill, fromJob, onClose }: { revenue?: 
   }, [revenue]);
 
   const kw = f.kwota.trim() ? parseZl(f.kwota) : null;
+  // nowy przychód z fakturą: druga część bez faktury (właściciel 2026-12-07) – zapisywana jako osobny przychód „Bez faktury”
+  const [bez, setBez] = useState('');
+  const zFaktura = !revenue && (f.sposob === 'vat8' || f.sposob === 'vat23');
   const podzial = kw && 'gr' in kw ? rozbij(kw.gr, f.sposob) : null;
 
   function submit(e: React.FormEvent) {
@@ -63,6 +66,8 @@ export function RevenueForm({ revenue, prefill, fromJob, onClose }: { revenue?: 
     let materialyGr: number | null = null;
     if (f.materialy.trim()) { const m = parseZl(f.materialy); if ('error' in m) er.materialy = m.error; else materialyGr = m.gr; }
     if (!f.dzien && !f.innyMiesiac) er.dzien = 'Podaj datę zakończenia albo inny miesiąc';
+    const kwBez = zFaktura && bez.trim() ? parseZl(bez) : null;
+    if (kwBez && 'error' in kwBez) er.bez = kwBez.error;
     setErr(er);
     if (Object.keys(er).length || !kw || 'error' in kw) return;
     const body = {
@@ -74,6 +79,10 @@ export function RevenueForm({ revenue, prefill, fromJob, onClose }: { revenue?: 
     void (revenue
       ? updateVia('revenues', revenue.id, opt, { kind: 'przychod', url: `/api/revenues/${revenue.id}`, method: 'PUT', body })
       : createVia('revenues', { kind: 'przychod', url: '/api/revenues', method: 'POST', body }, opt)).catch(fail);
+    if (kwBez && 'gr' in kwBez && kwBez.gr > 0) {
+      const b2 = { ...body, sposob: 'bez' as const, kwotaGr: kwBez.gr, nrFaktury: '', materialyGr: null }; // materiały zostają przy części z fakturą
+      void createVia('revenues', { kind: 'przychod', url: '/api/revenues', method: 'POST', body: b2 }, { ...b2, ...rozbij(kwBez.gr, 'bez'), miesiac: opt.miesiac }).catch(fail);
+    }
     onClose();
   }
   function remove() {
@@ -93,6 +102,9 @@ export function RevenueForm({ revenue, prefill, fromJob, onClose }: { revenue?: 
           </Field>
           <Segmented label="Sposób rozliczenia" value={f.sposob} onChange={(sposob) => { touched.current = true; set({ sposob }); }} options={SPOSOBY.map((v) => ({ v, label: SPOSOB_LABEL[v] }))} className="[&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:py-1" />
           <p className={cn('text-sm font-semibold tabular-nums', !podzial && 'text-ink-2')} role="status">{podzial ? `Netto ${fmtZl(podzial.nettoGr)} · VAT ${fmtZl(podzial.vatGr)}` : 'Netto … · VAT …'}</p>
+          {zFaktura && <Field label="Część bez faktury (zł, opcjonalnie)" error={err.bez} hint="Gdy część zlecenia jest rozliczona bez faktury – zapisze się jako drugi przychód „Bez faktury” przy tym samym zleceniu.">
+            {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!err.bez} inputMode="decimal" value={bez} onChange={(e) => setBez(e.target.value)} placeholder="np. 3 000" />}
+          </Field>}
           <div className="grid gap-4 min-[560px]:grid-cols-2">
             <Field label="Data zakończenia" error={err.dzien}>{(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!err.dzien} type="date" value={f.dzien} onChange={(e) => set({ dzien: e.target.value })} />}</Field>
             <Field label="Inny miesiąc (opcjonalnie)" hint="Gdy przychód liczy się do innego miesiąca niż data.">{(id, d) => <Input id={id} aria-describedby={d} type="month" value={f.innyMiesiac} onChange={(e) => set({ innyMiesiac: e.target.value })} />}</Field>

@@ -32,6 +32,7 @@ test('finanse: Rozliczone → przychód ze zlecenia, ponowne Rozliczone bez okie
   await pf.getByLabel(/^Kwota/).fill('12 300');
   await pf.getByRole('radio', { name: 'Faktura VAT 23%' }).click();
   await expect(pf.getByRole('status')).toHaveText('Netto 10 000,00 zł · VAT 2 300,00 zł');
+  await pf.getByLabel('Część bez faktury (zł, opcjonalnie)').fill('2 000'); // rozbicie: część na fakturę, część bez
   await pf.getByRole('button', { name: 'Zapisz przychód' }).click();
   await expect(pf).toBeHidden();
 
@@ -43,7 +44,8 @@ test('finanse: Rozliczone → przychód ze zlecenia, ponowne Rozliczone bez okie
   await page.goto('/#fin');
   await page.getByRole('button', { name: 'Cały rok' }).click();
   await page.getByLabel('Szukaj').fill(tag);
-  await expect(page.getByRole('link', { name: job.numer })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: job.numer })).toHaveCount(2); // faktura 12 300 + bez faktury 2 000
+  await expect(page.getByText('Bez faktury').first()).toBeVisible();
 
   // import KPiR: plik syntetyczny, dwa razy ten sam
   const plik = {
@@ -122,8 +124,7 @@ test('finanse: przychód bez zlecenia → „Zlecenie” w formularzu wiąże go
   await login(page, 'Tomasz Wrona');
   const job = (await (await page.request.post('/api/jobs', { data: { newClient: { typ: 'osoba', nazwa: tag }, status: 'Zaplanowane', rodzaj: 'Montaż', kategoria: 'Klimatyzacja' } })).json()) as { id: string; numer: string };
   const rev = (await (await page.request.post('/api/revenues', { data: { sposob: 'bez', kwotaGr: 50_000, dzien: '2026-11-10', opis: tag } })).json()) as { id: string };
-  await page.goto('/#fin');
-  await page.getByRole('button', { name: 'Cały rok' }).click();
+  await page.goto('/#fin'); // domyślnie cały rok (przycisk „Cały rok” przełącza na bieżący miesiąc – test nie może zależeć od daty)
   await page.getByLabel('Szukaj').fill(tag);
   await page.getByRole('cell', { name: tag }).or(page.getByText(tag, { exact: true }).filter({ visible: true })).first().click(); // komputer: tabela, telefon: karta
   const f = page.getByRole('dialog', { name: 'Przychód' });
