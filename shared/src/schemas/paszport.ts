@@ -40,7 +40,7 @@ const entryFields = {
   czynnosci: z.array(txt.min(1).max(200)).max(50).default([]),
   uwagi: opt(5000),
   dlaKlienta: z.boolean(),
-  uploadIds: z.array(z.string().min(1)).max(30).default([]),
+  uploadIds: z.array(z.string().min(1)).max(50).default([]),
 };
 /** Wpis karty serwisowej; tworzy teczkę, gdy jej nie ma, i ustawia następny serwis (w jednej transakcji). */
 export const serviceEntryCreateSchema = z.object({ opId, ...doTeczki, ...entryFields, nastepnySerwis: day.nullable().optional() })

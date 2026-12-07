@@ -185,7 +185,7 @@ export function usePicker(opts: { pdf?: boolean; img?: boolean } = {}) {
         const b = await resizePhoto(f);
         out.push({ file: b, name: f.name, url: URL.createObjectURL(b), img: b.type.startsWith('image/') });
       }
-      setFiles((x) => [...x, ...out].slice(0, 30));
+      setFiles((x) => [...x, ...out].slice(0, 50)); // limit 50 plików na wpis (właściciel 2026-12-07)
     } finally { setBusy(false); }
   }
 
