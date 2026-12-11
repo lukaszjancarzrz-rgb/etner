@@ -129,7 +129,7 @@ export function Harmonogram({ route }: { route: Route }) {
   const props = { days, people: sorted, cells, draftMap, repairs, noteOf, mine, ctx, open, dayInfo, ekipaOf, today: t, fresh, seen, tap, flash };
 
   return (
-    <section className="mx-auto grid max-w-[1400px] gap-4 px-4 py-4 desk:px-8 desk:py-6">
+    <section className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-4 desk:px-8 desk:py-6">
       <CzasBanner />
       {mine && <WhereNext person={mine} entries={entries} ctx={ctx} />}
       {/* telefon: pasek tygodnia przyklejony pod nagłówkiem – przy przewijaniu dni widać, który to tydzień */}
@@ -209,7 +209,7 @@ const navBtn = 'grid w-11 place-items-center text-ink-2 transition-colors durati
 /** Stały układ: [Dziś | ‹ | ›] etykieta (strzałki nie skaczą w obrębie widoku). */
 function NavRow({ back, home, here, slot, prev, next, labels, title, sub, tone }: { back: string; home: string; here: boolean; slot: string; prev: string; next: string; labels: [string, string]; title: string; sub: string; tone?: 'teraz' | 'nast' | 'pop' | 'inny' }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className={navGroup}>
         {/* widok już z dzisiejszym dniem: bez nawigacji, sam przewijamy */}
         <a href={home} onClick={(e) => { if (here) { e.preventDefault(); goToday(); } else scrollToday = true; }}
@@ -271,9 +271,9 @@ function WhereNext({ person, entries, ctx }: { person: Rec; entries: Rec[]; ctx:
   const when = next && (next.dzien === t ? 'Dziś' : next.dzien === addDays(t, 1) ? 'Jutro' : long!.charAt(0).toUpperCase() + long!.slice(1));
   return (
     <div className="overflow-hidden rounded-[4px] border border-line bg-card">
-      <div className="flex items-center justify-between gap-3 bg-[#0a2240] px-4 py-2.5 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 bg-[#0a2240] px-4 py-2.5 text-white">
         <h2 className="text-base font-extrabold">Gdzie jedziesz</h2>
-        {when && <span className="text-sm font-semibold opacity-90">{when}</span>}
+        {when && <span className="min-w-0 text-sm font-semibold opacity-90">{when}</span>}
       </div>
       {!next ? (
         <p className="px-4 py-4 text-ink-2">Nie masz jeszcze zaplanowanych dni. Zmiany przyjdą jako powiadomienie.</p>

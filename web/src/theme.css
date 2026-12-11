@@ -110,6 +110,8 @@
 }
 
 @layer base {
+  /* nic nie może poszerzyć strony ponad ekran telefonu (przeglądarka powiększała wtedy cały widok i okna uciekały w bok); clip, nie hidden – sticky działa dalej */
+  html, body { overflow-x: clip; }
   html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;

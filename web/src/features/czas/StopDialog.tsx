@@ -35,7 +35,7 @@ export default function StopDialog({ entry, onClose }: { entry: Rec; onClose: ()
       <Sheet title="Zakończyć pracę?" description={`${opis.klient}${opis.opis ? ` · ${opis.opis}` : ''} · ${fmtDay(entry.dzien)}`}>
         <div className="grid gap-4">
           {/* pola godzin nie rozpychają okna (duża czcionka w telefonie); na wąskim ekranie jedno pod drugim */}
-          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 [&>*]:min-w-0 [&_input]:min-w-0">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 [&>*]:min-w-0 [&_input]:min-w-0">
             <Field label="Start">{(id) => <Input id={id} type="time" value={od} onChange={(e) => setOd(e.target.value)} aria-invalid={!!err || undefined} />}</Field>
             <Field label="Stop">{(id) => <Input id={id} type="time" value={doo} onChange={(e) => setDoo(e.target.value)} aria-invalid={!!err || undefined} />}</Field>
           </div>
