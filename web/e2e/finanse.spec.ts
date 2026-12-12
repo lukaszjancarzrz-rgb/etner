@@ -127,6 +127,10 @@ test('finanse: przychód bez zlecenia → „Zlecenie” w formularzu wiąże go
   await page.goto('/#fin'); // domyślnie cały rok (przycisk „Cały rok” przełącza na bieżący miesiąc – test nie może zależeć od daty)
   await page.getByLabel('Szukaj').fill(tag);
   await page.getByRole('cell', { name: tag }).or(page.getByText(tag, { exact: true }).filter({ visible: true })).first().click(); // komputer: tabela, telefon: karta
+  // klik = podgląd (dane przychodu), edycja przyciskiem „Edytuj” (albo ołówkiem przy przychodzie)
+  const podglad = page.getByRole('dialog', { name: 'Przychód' });
+  await expect(podglad.getByText(tag)).toBeVisible();
+  await podglad.getByRole('button', { name: 'Edytuj' }).click();
   const f = page.getByRole('dialog', { name: 'Przychód' });
   await f.getByRole('button', { name: 'Zlecenie' }).click();
   await page.getByPlaceholder('Numer, klient, miejscowość').fill(job.numer);
