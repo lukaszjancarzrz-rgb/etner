@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { bus } from '../api.js';
-import { outbox } from '../outbox.js';
+import { outbox, uploadProgress } from '../outbox.js';
 import { sync } from '../sync.js';
 
 export const useOnline = () =>
@@ -8,6 +8,10 @@ export const useOnline = () =>
 
 export const useQueued = () =>
   useSyncExternalStore((f) => { bus.addEventListener('outbox', f); return () => bus.removeEventListener('outbox', f); }, () => outbox.pending());
+
+/** Postęp wysyłania zdjęć bieżącego zapisu (null = nic nie idzie). */
+export const useUploadProgress = () =>
+  useSyncExternalStore((f) => { bus.addEventListener('outbox-upload', f); return () => bus.removeEventListener('outbox-upload', f); }, uploadProgress);
 
 const desk = typeof matchMedia === 'function' ? matchMedia('(min-width: 1100px)') : undefined;
 /** Komputer (≥1100 px, jak breakpoint `desk`). */

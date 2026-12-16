@@ -17,14 +17,14 @@ it('małe zdjęcie wraca bez zmian', async () => {
   expect(close).toHaveBeenCalled();
 });
 
-it('duże zdjęcie: dłuższy bok 2560, JPEG 0.85', async () => {
+it('duże zdjęcie: dłuższy bok 2048, JPEG 0.85', async () => {
   vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 4000, height: 3000, close() {} })));
   const conv = vi.fn(async () => new Blob(['y'], { type: 'image/jpeg' }));
   const drawImage = vi.fn();
   vi.stubGlobal('OffscreenCanvas', class { constructor(public width: number, public height: number) {} getContext() { return { drawImage }; } convertToBlob = conv; });
   const out = await resizePhoto(new Blob(['x'], { type: 'image/heic' }));
   expect(out.type).toBe('image/jpeg');
-  expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 2560, 1920);
+  expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 2048, 1536);
   expect(conv).toHaveBeenCalledWith({ type: 'image/jpeg', quality: 0.85 });
 });
 

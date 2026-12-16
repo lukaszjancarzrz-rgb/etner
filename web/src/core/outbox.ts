@@ -1,5 +1,5 @@
 import { newOrderedId } from '@etner/shared';
-import { del, delMany, getMany, keys, set } from 'idb-keyval';
+import { delMany, getMany, keys, set } from 'idb-keyval';
 import { ApiError, api, emit } from './api.js';
 import { store as defaultStore, type Store, type Undo } from './store.js';
 
@@ -31,10 +31,26 @@ const key = (opId: string) => PREFIX + opId;
 const defaultBackoff = (n: number) => Math.min(30_000, 1000 * 2 ** n);
 const retryable = (e: unknown) => !(e instanceof ApiError) || e.status >= 500 || e.status === 408 || e.status === 429;
 
+// postęp wysyłania plików osobno (mała lista id), żeby po każdym zdjęciu nie zapisywać od nowa całej paczki zdjęć
+const UP = 'obu:';
+const upKey = (opId: string) => UP + opId;
+
 async function readAll(): Promise<Item[]> {
   const ks = ((await keys()) as IDBValidKey[]).filter((k): k is string => typeof k === 'string' && k.startsWith(PREFIX)).sort();
-  return ((await getMany(ks)) as (Item | undefined)[]).filter((i): i is Item => !!i);
+  const items = ((await getMany(ks)) as (Item | undefined)[]).filter((i): i is Item => !!i);
+  const withFiles = items.filter((i) => i.files.length);
+  const prog = withFiles.length ? ((await getMany(withFiles.map((i) => upKey(i.opId)))) as ((string | null)[] | undefined)[]) : [];
+  withFiles.forEach((it, n) => { const p = prog[n]; if (p) it.uploads = it.uploads.map((u, i) => u ?? p[i] ?? null); });
+  return items;
 }
+const delItem = (opId: string) => delMany([key(opId), upKey(opId)]);
+
+/** Postęp wysyłania plików bieżącego zapisu (np. zdjęć wpisu): pokazywany u góry ekranu. */
+export type UploadProgress = { done: number; total: number } | null;
+let progress: UploadProgress = null;
+export const uploadProgress = (): UploadProgress => progress;
+const setProgress = (p: UploadProgress) => { progress = p; emit('outbox-upload', p); };
+const UPLOAD_PARALLEL = 3; // kilka plików naraz: przy 40+ zdjęciach kilka razy szybciej (serwer i tak obrabia po kolei)
 
 export function createOutbox({ store = defaultStore, backoff = defaultBackoff } = {} as { store?: Store; backoff?: (attempt: number) => number }) {
   let count = 0;
@@ -50,13 +66,23 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
   const refresh = async () => { setCount((await readAll()).length); };
 
   async function send(it: Item): Promise<unknown> {
-    for (let i = 0; i < it.files.length; i++) {
-      if (it.uploads[i]) continue;
-      const fd = new FormData();
-      fd.append('file', it.files[i]!, it.files[i] instanceof File ? (it.files[i] as File).name : `plik-${i + 1}.jpg`);
-      const r = await api<{ uploadId: string }>('/api/uploads', { method: 'POST', body: fd });
-      it.uploads[i] = r.uploadId;
-      await set(key(it.opId), it); // po restarcie plik nie pójdzie drugi raz
+    const todo = it.files.map((_, i) => i).filter((i) => !it.uploads[i]);
+    if (todo.length) {
+      const total = it.files.length;
+      setProgress({ done: total - todo.length, total });
+      try {
+        const worker = async () => {
+          for (let i = todo.shift(); i !== undefined; i = todo.shift()) {
+            const fd = new FormData();
+            fd.append('file', it.files[i]!, it.files[i] instanceof File ? (it.files[i] as File).name : `plik-${i + 1}.jpg`);
+            const r = await api<{ uploadId: string }>('/api/uploads', { method: 'POST', body: fd });
+            it.uploads[i] = r.uploadId;
+            await set(upKey(it.opId), it.uploads); // po restarcie plik nie pójdzie drugi raz
+            setProgress({ done: it.uploads.filter(Boolean).length, total });
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(UPLOAD_PARALLEL, todo.length) }, worker));
+      } finally { setProgress(null); }
     }
     const body: Record<string, unknown> = { ...it.body, opId: it.opId };
     const k = it.uploadsAs ?? 'uploads';
@@ -81,13 +107,13 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
           const id = (res as { id?: string } | null)?.id ?? '';
           const opId = `${it.opId}-2`;
           await set(key(opId), { ...it, opId, url: it.next.url.replace(':id', encodeURIComponent(id)), method: it.next.method, body: it.next.body, files: [], uploads: [], next: undefined });
-          await del(key(it.opId));
+          await delItem(it.opId);
           const w = waiting.get(it.opId);
           waiting.delete(it.opId);
           if (w) waiting.set(opId, w);
           continue;
         }
-        await del(key(it.opId));
+        await delItem(it.opId);
         setCount(count - 1);
         waiting.get(it.opId)?.resolve(res);
         waiting.delete(it.opId);
@@ -98,7 +124,7 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
           return;
         }
         if (!retryable(e)) {
-          await del(key(it.opId));
+          await delItem(it.opId);
           setCount(count - 1);
           const w = waiting.get(it.opId);
           waiting.delete(it.opId);
@@ -177,7 +203,7 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
     /** Wylogowanie / inny użytkownik: kolejka kasowana świadomie. */
     async clear() {
       await Promise.all(saves);
-      const ks = ((await keys()) as IDBValidKey[]).filter((k) => typeof k === 'string' && k.startsWith(PREFIX));
+      const ks = ((await keys()) as IDBValidKey[]).filter((k) => typeof k === 'string' && (k.startsWith(PREFIX) || k.startsWith(UP)));
       await delMany(ks);
       saves = new Set();
       setCount(0);

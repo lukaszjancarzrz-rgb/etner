@@ -1,6 +1,6 @@
-const MAX = 2560;
+const MAX = 2048; // mniejsze pliki: przy kilkudziesięciu zdjęciach wysyłka trwa dużo krócej (podgląd i tak 1600 px)
 
-/** Zdjęcie z telefonu: dłuższy bok najwyżej 2560 px, JPEG 0.85, obrót wg EXIF. Inne pliki bez zmian. */
+/** Zdjęcie z telefonu: dłuższy bok najwyżej 2048 px, JPEG 0.85, obrót wg EXIF. Inne pliki bez zmian. */
 export async function resizePhoto(file: Blob): Promise<Blob> {
   if (!file.type.startsWith('image/')) return file;
   let bmp: ImageBitmap;

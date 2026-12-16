@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askLogin, useSession } from '../session.js';
 import { Mark } from './Logo.js';
-import { useOnline, useQueued } from './status.js';
+import { useOnline, useQueued, useUploadProgress } from './status.js';
 
 /** Liczba pozycji listy obok tytułu ekranu (komputer); ekran renderuje `<TitleCount n={…} />` gdziekolwiek w swojej treści. */
 export function TitleCount({ n }: { n: number }) {
@@ -16,6 +16,7 @@ export function TitleCount({ n }: { n: number }) {
 export function TopBar({ title }: { title: string }) {
   const online = useOnline();
   const queued = useQueued();
+  const up = useUploadProgress();
   const { status } = useSession();
   return (
     <header className="sticky top-0 z-30 bg-rail pt-[env(safe-area-inset-top)] text-white desk:border-b desk:border-line desk:bg-bg/95 desk:text-ink desk:backdrop-blur">
@@ -30,7 +31,7 @@ export function TopBar({ title }: { title: string }) {
           )}
           {queued > 0 && (
             <span className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-white/40 px-2.5 text-sm font-semibold desk:border-line" title="Zapisy czekające na wysłanie">
-              <CloudArrowUp className="h-4 w-4 desk:text-action" weight="bold" />{queued}<span className="sr-only desk:not-sr-only"> w kolejce</span>
+              <CloudArrowUp className="h-4 w-4 desk:text-action" weight="bold" />{up ? <span className="tabular-nums">{up.done}/{up.total}<span className="sr-only"> plików wysłanych</span></span> : <>{queued}<span className="sr-only desk:not-sr-only"> w kolejce</span></>}
             </span>
           )}
         </div>

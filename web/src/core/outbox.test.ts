@@ -235,4 +235,35 @@ describe('outbox', () => {
     expect(store.get('jobs', 'b')?.nazwa).toBe('B stara');
     await o.stop();
   });
+
+  it('wiele plików: najwyżej 3 naraz, postęp done/total, kolejność id w zapisie, po zapisie bez śladu postępu', async () => {
+    let active = 0, maxActive = 0, n = 0;
+    const bodies: any[] = [];
+    const seen: unknown[] = [];
+    const onProg = (e: Event) => seen.push((e as CustomEvent).detail);
+    bus.addEventListener('outbox-upload', onProg);
+    server.use(
+      http.post(`${B}/api/uploads`, async ({ request }) => {
+        const name = ((await request.formData()).get('file') as File).name;
+        active++; maxActive = Math.max(maxActive, active); n++;
+        await new Promise((r) => setTimeout(r, 15));
+        active--;
+        return HttpResponse.json({ uploadId: `u-${name}` });
+      }),
+      http.post(`${B}/api/diary`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json({ id: 'd1' }); }),
+    );
+    const o = createOutbox({ store: createStore(), ...fast });
+    o.start();
+    const files = Array.from({ length: 7 }, (_, i) => new File(['x'], `z${i}.jpg`, { type: 'image/jpeg' }));
+    await o.enqueue({ kind: 'wpis', url: '/api/diary', method: 'POST', body: { tekst: 'dużo' }, files });
+    bus.removeEventListener('outbox-upload', onProg);
+    expect(n).toBe(7);
+    expect(maxActive).toBe(3);
+    expect(bodies[0].uploads).toEqual(files.map((_, i) => `u-plik-${i + 1}.jpg`)); // kolejność jak pliki (nazwa po zapisie w IndexedDB testów: plik-N)
+    expect(seen.at(-1)).toBeNull();
+    expect(seen).toContainEqual({ done: 7, total: 7 });
+    expect((await keys()).filter((k) => String(k).startsWith('obu:'))).toHaveLength(0);
+    await o.stop();
+  });
 });
+
