@@ -80,6 +80,9 @@ export function start(db: Db, userId: string, jobId: string | null, at: string):
     // zmiana zlecenia z kolejki offline po auto-stopie: poprzedni wpis kończy się o `at`
     const auto = autoStoppedAt(db, userId, at);
     if (auto) patch(db, userId, auto, { do: at, doCz: at, autoStop: false });
+    // Stop tuż po Starcie kończy wpis najwcześniej 1 s po starcie – Start w tej sekundzie zaczyna się od tego końca
+    const last = db.select().from(timeEntries).where(and(eq(timeEntries.userId, userId), live)).orderBy(desc(timeEntries.do)).get();
+    if (last?.do && Date.parse(last.do) > Date.parse(at) && Date.parse(last.do) - Date.parse(at) <= 1000) at = last.do;
     if (kolizja(db, personId, at, new Date(Date.parse(at) + 1).toISOString(), new Date(at))) throw bad('W tym czasie masz już inny wpis');
   }
   return insert(db, userId, { userId, personId, jobId, od: at, odCz: at, zrodlo: 'czasomierz' });
@@ -88,6 +91,7 @@ export function start(db: Db, userId: string, jobId: string | null, at: string):
 /** Stop (C2) z ewentualną poprawką godzin. Brak trwającego: spóźniony stop z kolejki poprawia wpis zatrzymany automatycznie; inaczej nic. */
 export function stop(db: Db, userId: string, d: Omit<TimeStop, 'opId'> & { at: string }, now: Date): TimeRow | null {
   let r = running(db, userId);
+  if (r && Date.parse(d.at) + 1000 < Date.parse(r.od)) return null; // (1 s = przesunięcie startu) spóźniony Stop (ponowiony z telefonu) nie zatrzymuje pracy rozpoczętej po nim
   if (!r) {
     r = autoStoppedAt(db, userId, d.at);
     if (!r) return null;

@@ -20,6 +20,9 @@ describe('czas model', () => {
     const r = e({ do: null });
     expect(trwajacy([e({}), r], 'u1')).toBe(r);
     expect(trwajacy([r], 'u2')).toBeUndefined();
+    // stop czekający w telefonie ukrywa wpis sprzed stopu, nowy start po nim zostaje
+    expect(trwajacy([r], 'u1', '2026-11-13T09:00:00.000Z')).toBeUndefined();
+    expect(trwajacy([r], 'u1', '2026-11-13T06:00:00.000Z')).toBe(r);
     expect(minuty(r, '2026-11-13T08:25:00.000Z')).toBe(120);
   });
   it('grupuje po dniach malejąco i sumuje', () => {

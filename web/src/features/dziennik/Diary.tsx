@@ -92,8 +92,8 @@ export function Diary({ ownerType, ownerId, highlight, disabled, since }: { owne
                     </li>
                   ))}
                   {zwin && (
-                    <li><button type="button" onClick={() => przelacz(e.id)} aria-label={`Pokaż wszystkie zdjęcia (${imgs.length})`}
-                      className="grid aspect-square w-full place-items-center rounded-[4px] border border-line bg-bg text-lg font-extrabold text-action hover:bg-action/8">+{imgs.length - widoczne.length}</button></li>
+                    <li><button type="button" onClick={() => przelacz(e.id)}
+                      className="grid aspect-square w-full place-items-center rounded-[4px] border border-line bg-bg text-lg font-extrabold text-action hover:bg-action/8"><span aria-hidden>+{imgs.length - widoczne.length}</span><span className="sr-only">Pokaż wszystkie zdjęcia ({imgs.length})</span></button></li>
                   )}
                 </ul>
               )}

@@ -208,8 +208,9 @@ test('dziennik: wiele zdjęć we wpisie – 5 miniatur i „+N”, rozwinięcie 
   await page.getByPlaceholder('Co zrobiono, czego brakuje').fill(tekst);
   await page.locator('input[data-gallery]').setInputFiles(Array.from({ length: 7 }, (_, i) => ({ name: `f${i}.jpg`, mimeType: 'image/jpeg', buffer: readFileSync(photo) })));
   await page.getByRole('button', { name: 'Dodaj wpis' }).click();
-  const entry = page.locator('li[id^="e-"]', { hasText: tekst });
-  await expect(entry.getByRole('button', { name: 'Pokaż wszystkie zdjęcia (7)' })).toHaveText('+2');
+  // dopiero wpis zapisany na serwerze (po wysłaniu zdjęć dostaje nowe id i zwijałby się w trakcie testu)
+  const entry = page.locator('li[id^="e-"]:not([id^="e-tmp-"])', { hasText: tekst });
+  await expect(entry.getByRole('button', { name: 'Pokaż wszystkie zdjęcia (7)' })).toContainText('+2', { timeout: 30_000 });
   await expect(entry.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(5);
   await entry.getByRole('button', { name: 'Pokaż wszystkie zdjęcia (7)' }).click();
   await expect(entry.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(7);

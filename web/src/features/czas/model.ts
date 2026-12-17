@@ -10,7 +10,9 @@ export const minuty = (e: Rec, now: Date | string): number => Math.max(0, minuty
 export const sumaMinut = (es: Rec[], now: Date | string): number => es.reduce((s, e) => s + minuty(e, now), 0);
 
 /** Trwający wpis użytkownika (jeden naraz). */
-export const trwajacy = (es: Rec[], userId: string | undefined): Rec | undefined => es.find((e) => !e.deletedAt && !e.do && !!userId && e.userId === userId);
+/** Trwający wpis użytkownika; `stopAt` = Stop wysłany, ale jeszcze niepotwierdzony przez serwer – wpis zaczęty wcześniej już nie „trwa” (synchronizacja nie wskrzesi licznika). */
+export const trwajacy = (es: Rec[], userId: string | undefined, stopAt?: string | null): Rec | undefined =>
+  es.find((e) => !e.deletedAt && !e.do && !!userId && e.userId === userId && !(stopAt && Date.parse(e.od) <= Date.parse(stopAt)));
 
 /** Wpis z czasomierza z godzinami innymi niż zapisał czasomierz. */
 export const poprawione = (e: Rec): boolean => e.zrodlo === 'czasomierz' && !!e.do && (e.od !== e.odCz || e.do !== e.doCz);

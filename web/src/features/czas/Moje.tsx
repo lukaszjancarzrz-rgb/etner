@@ -1,6 +1,6 @@
 import { addDays, chwilaPl, fmtMinuty, godzinaPl, limitStopu, mondayOf, PRZYPOMNIENIE_MIN, wOknieEdycji, oknoEdycjiOd } from '@etner/shared';
 import { Play, Plus, Stop, Swap, Timer as TimerIcon } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { dayLong, dayShort, today, useIsAdmin, useMe } from '../../core/data.js';
 import type { Rec } from '../../core/store.js';
 import { Empty, Panel } from '../../core/ui/bits.js';
@@ -12,7 +12,7 @@ import { licznik, minuty, sumaMinut, trwajacy, wgDni } from './model.js';
 import StopDialog from './StopDialog.js';
 import { Linia, odDo, Uwagi, WyborZlecenia, useWybrane, wybraneId } from './ui.js';
 import { WpisForm } from './WpisForm.js';
-import { start } from './zapis.js';
+import { ponowStop, start, useStopCzeka } from './zapis.js';
 
 /** Licznik pracy (Start / Zmień zlecenie / Stop) i „Moje godziny”. */
 export function Moje() {
@@ -29,7 +29,9 @@ export function Moje() {
 function Licznik({ personId }: { personId: string }) {
   const me = useMe()!;
   const wpisy = useWpisy();
-  const r = trwajacy(wpisy, me.id);
+  const czeka = useStopCzeka(me.id);
+  const r = trwajacy(wpisy, me.id, czeka);
+  useEffect(() => ponowStop(me.id), [me.id]);
   const plan = useZlecaniaDnia(personId);
   const opis = useOpisZlecenia();
   const now = useNow(1000);
@@ -47,7 +49,10 @@ function Licznik({ personId }: { personId: string }) {
   const zacznij = (od?: string) => { if (job === undefined) return; start(me.id, personId, job, today(), od); setZmiana(false); setWybor(null); };
   const odIso = godz ? chwilaPl(dzis, godz) : '';
   const bladGodz = !godz ? 'Wpisz godzinę startu' : Date.parse(odIso) > now ? 'Godzina startu nie może być w przyszłości' : '';
-  const razem = <p className="text-center text-sm text-ink-2">Dziś: {fmtMinuty(dzisMin)} · ten tydzień: {fmtMinuty(tydz)}</p>;
+  const razem = <>
+    {czeka && <p role="status" className="rounded-[4px] border border-line bg-card px-3 py-2 text-center text-sm">Stop o {godzinaPl(czeka)} zapisany w telefonie – wyśle się, gdy będzie zasięg.</p>}
+    <p className="text-center text-sm text-ink-2">Dziś: {fmtMinuty(dzisMin)} · ten tydzień: {fmtMinuty(tydz)}</p>
+  </>;
 
   if (!r) {
     return (

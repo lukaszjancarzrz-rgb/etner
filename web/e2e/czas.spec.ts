@@ -21,6 +21,19 @@ test('czasomierz: pracownik Start/Stop, wpis w „Moje godziny”, admin widzi g
   await page.getByRole('button', { name: /STOP/ }).click();
   await expect(page.getByRole('heading', { name: 'Zakończyć pracę?' })).toBeVisible();
   await page.getByRole('button', { name: 'Zapisz i zakończ' }).click();
+  await expect(page.getByText(/Zakończono pracę o \d+:\d\d/).first()).toBeVisible(); // potwierdzenie z serwera
+  await expect(page.getByRole('button', { name: /START/ })).toBeVisible();
+  // Stop bez zasięgu: licznik staje od razu, informacja „zapisany w telefonie”, po powrocie zasięgu idzie na serwer
+  await page.getByRole('button', { name: /START/ }).click();
+  await page.getByRole('button', { name: 'Start od teraz' }).click();
+  await expect(page.getByText(/Pracujesz od/)).toBeVisible();
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: /STOP/ }).click();
+  await page.getByRole('button', { name: 'Zapisz i zakończ' }).click();
+  await expect(page.getByText(/zapisany w telefonie/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /START/ })).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByText(/zapisany w telefonie/)).toBeHidden({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: /START/ })).toBeVisible();
   const moje = page.getByLabel('Moje godziny');
   await expect(moje.getByText(/\d+ min|\d+ h/).first()).toBeVisible();

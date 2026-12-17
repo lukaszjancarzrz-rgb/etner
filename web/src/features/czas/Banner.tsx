@@ -1,16 +1,19 @@
 import { fmtMinuty } from '@etner/shared';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMe } from '../../core/data.js';
 import { Button } from '../../core/ui/button.js';
 import { useNow, useOpisZlecenia, useWpisy } from './dane.js';
 import { minuty, trwajacy } from './model.js';
+import { ponowStop, useStopCzeka } from './zapis.js';
 
 const StopDialog = lazy(() => import('./StopDialog.js'));
 
 /** Pasek na górze Harmonogramu, gdy licznik działa: link do #czas i Stop. */
 export function CzasBanner() {
   const me = useMe();
-  const r = trwajacy(useWpisy(), me?.id);
+  const czeka = useStopCzeka(me?.id);
+  const r = trwajacy(useWpisy(), me?.id, czeka);
+  useEffect(() => ponowStop(me?.id), [me?.id]);
   const opis = useOpisZlecenia();
   const now = useNow(30_000);
   const [stop, setStop] = useState(false);

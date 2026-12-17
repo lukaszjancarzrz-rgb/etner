@@ -137,8 +137,14 @@ describe('czasomierz', () => {
     const { call, worker, set } = await setup();
     set('07:00');
     await call(worker, 'POST', '/api/time/start', { at: pl('07:00'), jobId: null });
-    expect((await call(worker, 'POST', '/api/time/stop', { at: pl('07:00') })).status).toBe(200);
+    expect((await call(worker, 'POST', '/api/time/stop', { at: pl('07:00') })).status).toBe(200); // koniec 07:00:01
+    expect((await call(worker, 'POST', '/api/time/start', { at: new Date(Date.parse(pl('07:00')) + 500).toISOString(), jobId: null })).json.od).toBe(new Date(Date.parse(pl('07:00')) + 1000).toISOString());
+    await call(worker, 'POST', '/api/time/stop', { at: new Date(Date.parse(pl('07:00')) + 2000).toISOString() });
     set('07:01');
     expect((await call(worker, 'POST', '/api/time/start', { at: new Date(Date.parse(pl('07:00')) + 5000).toISOString(), jobId: null })).status).toBe(200);
+    // ten sam Stop ponowiony z telefonu (iPhone) nie zatrzymuje nowej pracy
+    expect((await call(worker, 'POST', '/api/time/stop', { at: pl('07:00') })).json).toEqual({ ok: true });
+    set('07:30');
+    expect((await call(worker, 'POST', '/api/time/stop', { at: pl('07:30') })).json.do).toBe(pl('07:30')); // nowa praca dalej trwała
   });
 });
