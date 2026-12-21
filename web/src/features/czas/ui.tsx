@@ -15,8 +15,9 @@ export function Linia({ o, extra, className }: { o: Opis; extra?: string; classN
     <div className={cn('flex min-w-0 gap-3', className)}>
       <span aria-hidden className="w-1 shrink-0 self-stretch rounded-full" style={{ background: o.kolor ?? 'var(--line)' }} />
       <div className="min-w-0">
-        <p className="truncate font-semibold">{o.klient}{extra && <span className="ml-1.5 text-sm font-normal text-ink-2">{extra}</span>}</p>
-        {o.opis && <p className="truncate text-sm text-ink-2">{o.opis}</p>}
+        {/* zawijanie, nie truncate: tekst w jednej linii rozpychał cały ekran przy większej czcionce w telefonie */}
+        <p className="break-words font-semibold">{o.klient}{extra && <span className="ml-1.5 text-sm font-normal text-ink-2">{extra}</span>}</p>
+        {o.opis && <p className="break-words text-sm text-ink-2">{o.opis}</p>}
       </div>
     </div>
   );

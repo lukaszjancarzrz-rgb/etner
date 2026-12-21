@@ -129,7 +129,7 @@ export function Godziny({ personId }: { personId: string }) {
   const mozna = (e: Rec) => !e._tmp && (admin || (e.userId === me.id && wOknieEdycji(e.dzien, dzis)));
   return (
     <section aria-label="Moje godziny" className="grid gap-3">
-      <div className="flex items-baseline justify-between"><h2 className="text-lg font-bold">Moje godziny</h2><p className="font-semibold tabular-nums">Ten tydzień: {fmtMinuty(tydz)}</p></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3"><h2 className="text-lg font-bold">Moje godziny</h2><p className="font-semibold tabular-nums">Ten tydzień: {fmtMinuty(tydz)}</p></div>
       {!widoczne.length && <Panel><Empty icon={TimerIcon} title="Brak wpisów" hint="Wpisy pojawią się po pierwszym Start / Stop." /></Panel>}
       {widoczne.map((d) => (
         <div key={d.dzien} className="grid gap-1.5">
