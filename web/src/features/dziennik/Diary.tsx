@@ -20,6 +20,11 @@ import { TYP_LABEL, typOptions } from '../paszport/model.js';
 
 export const fileUrl = (a: Rec, v: 'thumb' | 'view' | 'orig') => a._src ?? `/api/attachments/${a.id}/file?v=${v}`;
 
+/** Przycisk otwierający plik (PDF, Word, Excel); też w zakresie prac. */
+export const DocLink = ({ a }: { a: Rec }) => (
+  <a href={fileUrl(a, 'orig')} target="_blank" rel="noreferrer" className="inline-flex h-11 max-w-full min-w-0 items-center gap-2 rounded-[4px] border border-line px-4 text-sm font-semibold"><FilePdf className="h-5 w-5 shrink-0" aria-hidden /><span className="truncate">{a.nazwa}</span></a>
+);
+
 /** Dziennik zlecenia (lub leada): formularz wpisu, wpisy od najnowszego, miniatury i podgląd. */
 /** `since`: „ostatnio widziane” z otwarcia karty zlecenia; cudze wpisy nowsze mają znacznik „nowe”. */
 export function Diary({ ownerType, ownerId, highlight, disabled, since }: { ownerType: 'job' | 'lead'; ownerId: string; highlight?: string; disabled?: boolean; since?: string }) {
@@ -100,7 +105,7 @@ export function Diary({ ownerType, ownerId, highlight, disabled, since }: { owne
               {imgs.length > ZDJ && !zwin && <button type="button" onClick={() => przelacz(e.id)} className="mt-2 text-sm font-semibold text-action hover:underline">Zwiń zdjęcia</button>}
               {docs.map((a) => (
                 <div key={a.id} className="mt-2 flex flex-wrap items-center gap-2">
-                  <a href={fileUrl(a, 'orig')} target="_blank" rel="noreferrer" className="inline-flex h-11 min-w-0 items-center gap-2 rounded-[4px] border border-line px-4 text-sm font-semibold"><FilePdf className="h-5 w-5 shrink-0" /><span className="truncate">{a.nazwa}</span></a>
+                  <DocLink a={a} />
                   {ownerType === 'job' && !a._tmp && <DocControls a={a} admin={admin} mine={a.authorId === me?.id} />}
                 </div>
               ))}

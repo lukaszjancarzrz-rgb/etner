@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Eye, ListNumbers, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, Eye, FilePdf, ListNumbers, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { useIsAdmin, useMe } from '../../core/data.js';
 import { outbox } from '../../core/outbox.js';
@@ -9,17 +9,17 @@ import { Button } from '../../core/ui/button.js';
 import { Dialog, Sheet } from '../../core/ui/sheet.js';
 import { toast } from '../../core/ui/toast.js';
 import { createVia, tmpId, withoutEchoes } from '../../core/write.js';
-import { fileUrl, usePicker, type Picked } from '../dziennik/Diary.js';
+import { DocLink, fileUrl, usePicker, type Picked } from '../dziennik/Diary.js';
 import { Viewer } from '../dziennik/Viewer.js';
 
 const fail = (t: string) => (e: Error) => toast(t, { body: e.message, tone: 'error' });
 /** Tymczasowe miniatury z lokalnych plików, do czasu aż przyjdą prawdziwe z serwera. */
 const tmpAtts = (ownerId: string, files: Picked[]) => {
   const now = new Date().toISOString();
-  return files.map((f, i) => ({ entity: 'attachments', rec: { id: `${ownerId}-p${i}-${now}`, ownerType: 'scope', ownerId, rodzaj: 'zdjecie', nazwa: f.name, _src: f.url, createdAt: now } }));
+  return files.map((f, i) => ({ entity: 'attachments', rec: { id: `${ownerId}-p${i}-${now}`, ownerType: 'scope', ownerId, rodzaj: f.img ? 'zdjecie' : 'plik', nazwa: f.name, _src: f.url, createdAt: now } }));
 };
 
-/** Zakres prac: numerowane punkty z tekstem i zdjęciami. Admin dodaje, poprawia, usuwa i przesuwa; pracownik czyta. */
+/** Zakres prac: numerowane punkty z tekstem, zdjęciami i plikami (PDF, Word, Excel). Admin dodaje, poprawia, usuwa i przesuwa; pracownik czyta. */
 export function Scope({ jobId, disabled, since }: { jobId: string; disabled?: boolean; since?: string }) {
   const me = useMe();
   const all = useEntities('job_scope_items');
@@ -30,11 +30,11 @@ export function Scope({ jobId, disabled, since }: { jobId: string; disabled?: bo
   const byItem = useMemo(() => {
     const ids = new Set(items.map((p) => p.id));
     const m = new Map<string, Rec[]>();
-    for (const a of atts) if (a.ownerType === 'scope' && ids.has(a.ownerId) && a.rodzaj === 'zdjecie') m.set(a.ownerId, [...(m.get(a.ownerId) ?? []), a]);
-    for (const l of m.values()) l.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    for (const a of atts) if (a.ownerType === 'scope' && ids.has(a.ownerId)) m.set(a.ownerId, [...(m.get(a.ownerId) ?? []), a]);
+    for (const l of m.values()) l.sort((a, b) => b.rodzaj.localeCompare(a.rodzaj) || a.createdAt.localeCompare(b.createdAt)); // najpierw zdjęcia, potem pliki
     return m;
   }, [atts, items]);
-  const photos = useMemo(() => items.flatMap((p) => byItem.get(p.id) ?? []), [items, byItem]);
+  const photos = useMemo(() => items.flatMap((p) => (byItem.get(p.id) ?? []).filter((a) => a.rodzaj === 'zdjecie')), [items, byItem]);
   const [view, setView] = useState<number | null>(null);
   const [form, setForm] = useState<Rec | 'new' | null>(null);
 
@@ -54,11 +54,13 @@ export function Scope({ jobId, disabled, since }: { jobId: string; disabled?: bo
         <SectionTitle count={items.length} className="flex-1">Zakres prac</SectionTitle>
         {admin && !disabled && <Button size="sm" variant="secondary" onClick={() => setForm('new')}><Plus className="h-5 w-5" weight="bold" />Dodaj punkt</Button>}
       </div>
-      {!items.length && <Empty icon={ListNumbers} title="Zakres prac nie jest jeszcze opisany" hint={admin ? 'Dodaj punkty: co zrobić, z czego, gdzie. Do punktu możesz dołączyć zdjęcia.' : 'Biuro dopisze, co jest do zrobienia.'} />}
+      {!items.length && <Empty icon={ListNumbers} title="Zakres prac nie jest jeszcze opisany" hint={admin ? 'Dodaj punkty: co zrobić, z czego, gdzie. Do punktu możesz dołączyć zdjęcia i pliki.' : 'Biuro dopisze, co jest do zrobienia.'} />}
       {items.length > 0 && (
         <ol className="grid gap-2">
           {items.map((p, i) => {
-            const imgs = byItem.get(p.id) ?? [];
+            const files = byItem.get(p.id) ?? [];
+            const imgs = files.filter((a) => a.rodzaj === 'zdjecie');
+            const docs = files.filter((a) => a.rodzaj !== 'zdjecie');
             return (
               <li key={p.id} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 rounded-[4px] border border-line bg-card p-4">
                 <span className="grid h-8 w-8 place-items-center rounded-[4px] bg-action/12 font-bold tabular-nums text-action" aria-hidden>{i + 1}</span>
@@ -78,6 +80,7 @@ export function Scope({ jobId, disabled, since }: { jobId: string; disabled?: bo
                       ))}
                     </ul>
                   )}
+                  {docs.length > 0 && <ul className="mt-3 grid gap-2" aria-label={`Pliki do punktu ${i + 1}`}>{docs.map((a) => <li key={a.id} className="min-w-0"><DocLink a={a} /></li>)}</ul>}
                   {admin && !disabled && !p._tmp && (
                     <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-2">
                       <Button variant="ghost" size="sm" onClick={() => setForm(p)}><PencilSimple className="h-4 w-4" />Edytuj</Button>
@@ -93,20 +96,20 @@ export function Scope({ jobId, disabled, since }: { jobId: string; disabled?: bo
           })}
         </ol>
       )}
-      {form && <ScopeForm jobId={jobId} item={form === 'new' ? undefined : form} next={(items.at(-1)?.kolejnosc ?? 0) + 1} photos={form === 'new' ? [] : (byItem.get(form.id) ?? []).filter((a) => !a._tmp)} onClose={() => setForm(null)} />}
+      {form && <ScopeForm jobId={jobId} item={form === 'new' ? undefined : form} next={(items.at(-1)?.kolejnosc ?? 0) + 1} atts={form === 'new' ? [] : (byItem.get(form.id) ?? []).filter((a) => !a._tmp)} onClose={() => setForm(null)} />}
       {view !== null && photos[view] && <Viewer photos={photos} index={view} onIndex={setView} onClose={() => setView(null)} admin={admin} />}
     </section>
   );
 }
 
-function ScopeForm({ jobId, item, next, photos, onClose }: { jobId: string; item?: Rec; next: number; photos: Rec[]; onClose: () => void }) {
+function ScopeForm({ jobId, item, next, atts, onClose }: { jobId: string; item?: Rec; next: number; atts: Rec[]; onClose: () => void }) {
   const me = useMe();
   const [tekst, setTekst] = useState<string>(item?.tekst ?? '');
-  const { files, setFiles, busy, previews, buttons, onPaste } = usePicker({ pdf: false });
+  const { files, setFiles, busy, previews, buttons, onPaste } = usePicker();
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState(false);
-  const [gone, setGone] = useState<string[]>([]); // istniejące zdjęcia do usunięcia przy zapisie
-  const kept = photos.filter((a) => !gone.includes(a.id));
+  const [gone, setGone] = useState<string[]>([]); // istniejące zdjęcia i pliki do usunięcia przy zapisie
+  const kept = atts.filter((a) => !gone.includes(a.id));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -146,7 +149,7 @@ function ScopeForm({ jobId, item, next, photos, onClose }: { jobId: string; item
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <Sheet title={item ? 'Punkt zakresu prac' : 'Nowy punkt zakresu'} description={`${item ? 'Popraw tekst, dodaj lub usuń zdjęcia.' : 'Tekst i opcjonalnie zdjęcia.'} Zdjęcie możesz też wkleić ze schowka (Ctrl+V).`}>
+      <Sheet title={item ? 'Punkt zakresu prac' : 'Nowy punkt zakresu'} description={`${item ? 'Popraw tekst, dodaj lub usuń zdjęcia i pliki.' : 'Tekst i opcjonalnie zdjęcia lub pliki.'} Zdjęcie możesz też wkleić ze schowka (Ctrl+V).`}>
         <form onSubmit={submit} onPaste={onPaste} noValidate className="grid gap-4">
           <div className="grid gap-2">
             <label htmlFor="zakres-tekst" className="text-sm font-semibold">Co do zrobienia</label>
@@ -154,11 +157,12 @@ function ScopeForm({ jobId, item, next, photos, onClose }: { jobId: string; item
             {err && <p id="zakres-tekst-e" role="alert" className="text-sm text-danger">{err}</p>}
           </div>
           {kept.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label="Zdjęcia w punkcie">
+            <ul className="flex flex-wrap gap-2" aria-label="Załączniki w punkcie">
               {kept.map((a, i) => (
                 <li key={a.id} className="relative">
-                  <img src={fileUrl(a, 'thumb')} alt={`Zdjęcie ${i + 1}`} width={72} height={72} className="h-18 w-18 rounded-[4px] object-cover" />
-                  <button type="button" aria-label={`Usuń zdjęcie ${i + 1}`} onClick={() => setGone((g) => [...g, a.id])}
+                  {a.rodzaj === 'zdjecie' ? <img src={fileUrl(a, 'thumb')} alt={`Zdjęcie ${i + 1}`} width={72} height={72} className="h-18 w-18 rounded-[4px] object-cover" />
+                    : <span title={a.nazwa} className="grid h-18 w-28 place-items-center content-center gap-1 rounded-[4px] border border-line px-2 text-xs"><FilePdf className="h-6 w-6" aria-hidden /><span className="w-full truncate text-center">{a.nazwa}</span></span>}
+                  <button type="button" aria-label={a.rodzaj === 'zdjecie' ? `Usuń zdjęcie ${i + 1}` : `Usuń plik ${a.nazwa}`} onClick={() => setGone((g) => [...g, a.id])}
                     className="absolute -top-2 -right-2 grid h-8 w-8 place-items-center rounded-[4px] border border-line bg-card shadow-sm"><X className="h-4 w-4" weight="bold" /></button>
                 </li>
               ))}
@@ -170,7 +174,7 @@ function ScopeForm({ jobId, item, next, photos, onClose }: { jobId: string; item
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             {item && (
               <Button variant={confirm ? 'danger' : 'ghost'} size="sm" onClick={remove} className={confirm ? undefined : 'text-danger'}>
-                <Trash className="h-4 w-4" />{confirm ? 'Na pewno usunąć punkt i zdjęcia?' : 'Usuń punkt'}
+                <Trash className="h-4 w-4" />{confirm ? 'Na pewno usunąć punkt i załączniki?' : 'Usuń punkt'}
               </Button>
             )}
             <Button type="submit" className="ml-auto" disabled={busy}>Zapisz</Button>

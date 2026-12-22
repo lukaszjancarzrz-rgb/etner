@@ -377,6 +377,8 @@ test('zakres prac: admin dodaje punkt ze zdjęciem, pracownik go widzi bez edycj
   });
   await expect(form.getByRole('img', { name: 'wklejone.png' })).toBeVisible();
   await form.getByRole('button', { name: 'Usuń wklejone.png' }).click();
+  await form.locator('input[data-file]').setInputFiles({ name: 'projekt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+  await expect(form.getByRole('button', { name: 'Usuń projekt.pdf' })).toBeVisible();
   await form.getByRole('button', { name: 'Zapisz' }).click();
   await expect(form).toBeHidden();
   const item = scope.locator('ol > li', { hasText: tekst });
@@ -398,6 +400,7 @@ test('zakres prac: admin dodaje punkt ze zdjęciem, pracownik go widzi bez edycj
   await page.reload();
   await expect(page.getByRole('region', { name: 'Zakres prac' }).locator('ol > li', { hasText: tekst })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Zakres prac' }).locator('ol > li', { hasText: tekst }).locator('img')).toHaveCount(0);
+  await expect(again.getByRole('link', { name: 'projekt.pdf' })).toBeVisible(); // plik zostaje po usunięciu zdjęcia
 
   const ctx = await browser.newContext({ ...(info.project.use as object), baseURL: info.project.use.baseURL });
   const w = await ctx.newPage();
@@ -408,7 +411,21 @@ test('zakres prac: admin dodaje punkt ze zdjęciem, pracownik go widzi bez edycj
   const ws = w.getByRole('region', { name: 'Zakres prac' });
   await expect(ws.locator('ol > li', { hasText: tekst })).toBeVisible();
   await expect(ws.getByRole('button', { name: /Dodaj punkt|Edytuj|Przesuń/ })).toHaveCount(0);
+  // pracownik otwiera plik punktu
+  const link = ws.locator('ol > li', { hasText: tekst }).getByRole('link', { name: 'projekt.pdf' });
+  const plik = await w.request.get((await link.getAttribute('href'))!);
+  expect(plik.status()).toBe(200);
+  expect((await plik.body()).toString()).toContain('%PDF');
   await ctx.close();
+
+  // usunięcie pliku z punktu
+  await again.getByRole('button', { name: 'Edytuj' }).click();
+  await ed.getByRole('button', { name: 'Usuń plik projekt.pdf' }).click();
+  await ed.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(ed).toBeHidden();
+  await page.reload();
+  await expect(again).toBeVisible();
+  await expect(again.getByRole('link', { name: 'projekt.pdf' })).toHaveCount(0);
 });
 
 test('licznik „Na jutro” w menu pokazuje niezabrane rzeczy pracownika', async ({ page }, info) => {
