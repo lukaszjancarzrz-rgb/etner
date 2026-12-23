@@ -161,4 +161,7 @@ test('finanse: Wyniki zleceń – okres od–do, tabela, panel zlecenia po klikn
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('img', { name: /Przychód 10\s000 zł, materiały 4\s?000 zł/ })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Otwórz kartę zlecenia' })).toHaveAttribute('href', `#zl/${job.id}`);
+  // zarobek na dzień zamiast marży
+  await expect(page.getByText('Zarobek na dzień', { exact: true })).toBeVisible();
+  await expect(page.getByText(/marża/i)).toHaveCount(0);
 });

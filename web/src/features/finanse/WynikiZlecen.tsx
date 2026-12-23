@@ -19,6 +19,7 @@ import { Poziome, Wykres } from './Wykresy.js';
 
 const proc = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
 const zl0 = (gr: number) => Math.round(gr / 100).toLocaleString('pl-PL');
+const nd0 = (v: number | null) => (v === null ? '—' : zl0(v));
 const dn = (v: number) => v.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
 const mies = (m: string) => `${m.slice(5)}.${m.slice(0, 4)}`;
 const C = { przychod: 'var(--ok)', mat: '#b9770e', rob: '#5b6fa8', wynik: 'var(--action)', strata: 'var(--danger)' };
@@ -31,7 +32,7 @@ function useF<K extends keyof typeof pamiec>(k: K, init: NonNullable<(typeof pam
   return [v as NonNullable<(typeof pamiec)[K]>, (x: NonNullable<(typeof pamiec)[K]>) => { pamiec[k] = x; set(x); }] as const;
 }
 
-/** Wyniki zleceń w okresie (właściciel 2026-11-20): filtry, sumy, tabela, wykres wybranego zlecenia, marża wg branży, wynik na roboczodzień. */
+/** Wyniki zleceń w okresie (właściciel 2026-11-20): filtry, sumy, tabela, wykres wybranego zlecenia, zarobek na dzień (wynik ÷ roboczodni; zamiast marży, 2026-12-23) razem, wg branży i zlecenia. */
 export function WynikiZlecen({ rok }: { rok: string }) {
   const desk = useDesk();
   const jobs = useEntities('jobs'), revenues = useEntities('revenues'), entries = useEntities('schedule_entries'), clients = useEntities('clients');
@@ -54,10 +55,10 @@ export function WynikiZlecen({ rok }: { rok: string }) {
   const list = useMemo(() => wszystkie.filter((r) => (branza === ALL || r.job.kategoria === branza) && (ekipa === ALL || r.job.ekipa === ekipa)
     && (!q || matches(q, r.job.numer as string, klient.get(r.job.clientId as string)))), [wszystkie, branza, ekipa, q, klient]);
   const { rows, by } = useSort(list, { nr: (r) => r.job.numer, klient: (r) => klient.get(r.job.clientId as string), kat: (r) => r.job.kategoria, mc: (r) => r.miesiac, dni: (r) => r.roboczodni,
-    p: (r) => r.przychod, m: (r) => r.materialy, rob: (r) => r.robocizna, w: (r) => r.wynik, marza: (r) => r.marza ?? -99, nd: (r) => r.naDzien ?? -1e12 });
+    p: (r) => r.przychod, m: (r) => r.materialy, rob: (r) => r.robocizna, w: (r) => r.wynik, nd: (r) => r.naDzien ?? -1e12 });
   const s = useMemo(() => {
     const t = list.reduce((a, r) => ({ p: a.p + r.przychod, m: a.m + r.materialy, rob: a.rob + r.robocizna, w: a.w + r.wynik, d: a.d + r.roboczodni }), { p: 0, m: 0, rob: 0, w: 0, d: 0 });
-    return { ...t, marza: t.p ? t.w / t.p : null, nd: t.d ? t.w / t.d : null };
+    return { ...t, nd: t.d ? t.w / t.d : null };
   }, [list]);
   const wybrane = list.find((r) => r.job.id === sel);
   const nazwa = (r: WierszZlecenia) => klient.get(r.job.clientId as string) ?? r.job.numer;
@@ -82,8 +83,8 @@ export function WynikiZlecen({ rok }: { rok: string }) {
       <Kafel l="Materiały" v={`${zl0(s.m)} zł`} s={s.p ? `${proc(s.m / s.p)} przychodu` : undefined} />
       <Kafel l="Robocizna" v={`${zl0(s.rob)} zł`} s={s.p ? `${proc(s.rob / s.p)} przychodu` : undefined} />
       <Kafel l="Wynik" v={`${zl0(s.w)} zł`} tone={s.w < 0 ? 'danger' : 'ok'} />
-      <Kafel l="Średnia marża" v={proc(s.marza)} />
-      <Kafel l="Roboczodni" v={dn(s.d)} s={s.nd === null ? undefined : `wynik na dzień: ${zl0(s.nd)} zł`} />
+      <Kafel l="Roboczodni" v={dn(s.d)} />
+      <Kafel l="Zarobek na dzień" v={s.nd === null ? '—' : `${zl0(s.nd)} zł`} tone={s.nd !== null && s.nd < 0 ? 'danger' : undefined} s="wynik ÷ roboczodni" />
     </dl>
   );
 
@@ -99,7 +100,7 @@ export function WynikiZlecen({ rok }: { rok: string }) {
               <Th sort={by('kat')} className="w-12" pad="pl-2 pr-2.5"><span className="sr-only">Branża</span></Th><Th sort={by('nr')} className="w-[6rem]">Zlecenie</Th><Th sort={by('klient')}>Klient</Th>
               {!wybrane && <Th sort={by('mc')} className="w-[5.5rem]">Miesiąc</Th>}<Th sort={by('dni')} num className="w-[6.5rem]">Roboczodni</Th>
               <Th sort={by('p')} num className="w-[7rem]">Przychód</Th>{!wybrane && <><Th sort={by('m')} num className="w-[7rem]">Materiały</Th><Th sort={by('rob')} num className="w-[7rem]">Robocizna</Th></>}
-              <Th sort={by('w')} num className="w-[7rem]">Wynik</Th><Th sort={by('marza')} num className="w-[5rem]">Marża</Th><Th sort={by('nd')} num className="w-[7rem]">Wynik / dzień</Th>
+              <Th sort={by('w')} num className="w-[7rem]">Wynik</Th><Th sort={by('nd')} num className="w-[8.5rem]">Zarobek / dzień</Th>
             </tr></thead>
             <tbody>
               {rows.map((r) => (
@@ -112,13 +113,12 @@ export function WynikiZlecen({ rok }: { rok: string }) {
                   <Td num>{r.bezFaktury ? <span className="rounded-[3px] bg-danger/10 px-1.5 py-0.5 text-xs font-bold text-danger">brak faktury</span> : zl0(r.przychod)}</Td>
                   {!wybrane && <><Td num className="text-ink-2">{zl0(r.materialy)}</Td><Td num className="text-ink-2">{zl0(r.robocizna)}</Td></>}
                   <Td num className={cn('font-semibold', r.wynik < 0 && 'text-danger')}>{zl0(r.wynik)}</Td>
-                  <Td num className={cn(r.wynik < 0 && 'text-danger')}>{proc(r.marza)}</Td>
-                  <Td num className={cn(r.naDzien !== null && r.naDzien < 0 && 'text-danger')}>{r.naDzien === null ? '—' : zl0(r.naDzien)}</Td>
+                  <Td num className={cn('font-semibold', r.wynik < 0 && 'text-danger')}>{nd0(r.naDzien)}</Td>
                 </Tr>
               ))}
               <tr className="bg-bg/60 font-bold">
                 <Td colSpan={wybrane ? 3 : 4}>RAZEM</Td><Td num>{dn(s.d)}</Td><Td num>{zl0(s.p)}</Td>{!wybrane && <><Td num>{zl0(s.m)}</Td><Td num>{zl0(s.rob)}</Td></>}
-                <Td num className={cn(s.w < 0 && 'text-danger')}>{zl0(s.w)}</Td><Td num>{proc(s.marza)}</Td><Td num>{s.nd === null ? '—' : zl0(s.nd)}</Td>
+                <Td num className={cn(s.w < 0 && 'text-danger')}>{zl0(s.w)}</Td><Td num className={cn(s.w < 0 && 'text-danger')}>{nd0(s.nd)}</Td>
               </tr>
             </tbody>
           </Table>
@@ -132,7 +132,7 @@ export function WynikiZlecen({ rok }: { rok: string }) {
                 <span className="flex items-center gap-2">{r.job.kategoria && <CatTab name={r.job.kategoria} />}<span className="min-w-0 flex-1 truncate font-bold">{nazwa(r)}</span><span className="text-sm text-ink-2">{r.job.numer} · {mies(r.miesiac)}</span></span>
                 <span className="flex flex-wrap justify-between gap-x-4 text-sm tabular-nums">
                   <span>{dn(r.roboczodni)} dni · {r.bezFaktury ? <b className="text-danger">brak faktury</b> : `przychód ${zl0(r.przychod)}`}</span>
-                  <b className={cn(r.wynik < 0 && 'text-danger')}>{zl0(r.wynik)} · {proc(r.marza)}</b>
+                  <span className={cn(r.wynik < 0 && 'text-danger')}>{zl0(r.wynik)} · <b>{nd0(r.naDzien)} zł/dzień</b></span>
                 </span>
               </button>
               {sel === r.job.id && <div className="border-t border-rule p-4 pt-3"><Szczegoly r={r} nazwa={nazwa(r)} /></div>}
@@ -141,10 +141,10 @@ export function WynikiZlecen({ rok }: { rok: string }) {
         </ul>
       )}
       <div className="grid gap-4 desk:grid-cols-2">
-        <Wykres title="Marża wg branży" opis="Średnia marża zleceń w wybranym okresie dla każdej branży">
-          <Poziome rows={marzaBranz(list).map((b) => ({ name: `${b.k} (${b.n})`, v: Math.max(0, Math.round((b.marza ?? 0) * 100)), label: proc(b.marza), color: kolor(b.k) ?? 'var(--field)' }))} fmt={(v) => `${v}%`} />
+        <Wykres title="Zarobek na dzień wg branży" opis="Wynik zleceń z fakturą w wybranym okresie podzielony przez ich roboczodni">
+          <Poziome rows={naDzienBranz(list).map((b) => ({ name: `${b.k} (${b.n})`, v: Math.max(0, b.nd ?? 0), label: b.nd === null ? '—' : `${zl0(b.nd)} zł`, color: kolor(b.k) ?? 'var(--field)' }))} fmt={(v) => `${zl0(v)} zł`} />
         </Wykres>
-        <Wykres title="Wynik na roboczodzień" opis="Każda kropka to zlecenie: w poziomie roboczodni, w pionie wynik na jeden roboczodzień; czerwone – strata">
+        <Wykres title="Zarobek na dzień wg zleceń" opis="Każda kropka to zlecenie: w poziomie roboczodni, w pionie zarobek na jeden roboczodzień; czerwone – strata">
           <Rozrzut rows={list} nazwa={nazwa} sel={sel} onPick={toggle} />
         </Wykres>
       </div>
@@ -162,13 +162,13 @@ function Kafel({ l, v, s, tone }: { l: string; v: string; s?: string; tone?: 'ok
   );
 }
 
-const marzaBranz = (list: WierszZlecenia[]) => {
-  const m = new Map<string, { p: number; w: number; n: number }>();
-  for (const r of list) { if (r.bezFaktury) continue; const k = (r.job.kategoria as string) || 'Bez branży'; const v = m.get(k) ?? { p: 0, w: 0, n: 0 }; v.p += r.przychod; v.w += r.wynik; v.n++; m.set(k, v); }
-  return [...m].map(([k, v]) => ({ k, n: v.n, marza: v.p ? v.w / v.p : null })).sort((a, b) => (b.marza ?? -9) - (a.marza ?? -9));
+const naDzienBranz = (list: WierszZlecenia[]) => {
+  const m = new Map<string, { w: number; d: number; n: number }>();
+  for (const r of list) { if (r.bezFaktury) continue; const k = (r.job.kategoria as string) || 'Bez branży'; const v = m.get(k) ?? { w: 0, d: 0, n: 0 }; v.w += r.wynik; v.d += r.roboczodni; v.n++; m.set(k, v); }
+  return [...m].map(([k, v]) => ({ k, n: v.n, nd: v.d ? v.w / v.d : null })).sort((a, b) => (b.nd ?? -1e12) - (a.nd ?? -1e12));
 };
 
-/** Rozrzut: roboczodni × wynik na dzień; klik w kropkę = wybór zlecenia. */
+/** Rozrzut: roboczodni × zarobek na dzień; klik w kropkę = wybór zlecenia. */
 function Rozrzut({ rows, nazwa, sel, onPick }: { rows: WierszZlecenia[]; nazwa: (r: WierszZlecenia) => string; sel: string | null; onPick: (id: string) => void }) {
   const pts = rows.filter((r) => r.naDzien !== null);
   const W = 720, H = 260, L = 64, B = 30, T = 10, R = 12;
@@ -181,7 +181,7 @@ function Rozrzut({ rows, nazwa, sel, onPick }: { rows: WierszZlecenia[]; nazwa: 
       {[0, maxX / 2, maxX].map((t, i) => <text key={i} x={x(t)} y={H - 10} textAnchor="middle" fontSize="13" fill="currentColor">{dn(t)} dni</text>)}
       {pts.map((r) => (
         <circle key={r.job.id} cx={x(r.roboczodni)} cy={y(r.naDzien!)} r={sel === r.job.id ? 8 : 6} fill={r.naDzien! < 0 ? C.strata : C.wynik} fillOpacity={0.8} stroke={sel === r.job.id ? 'var(--ink)' : 'var(--card)'} strokeWidth="2"
-          className="cursor-pointer" onClick={() => onPick(r.job.id as string)} data-tip={`${r.job.numer} ${nazwa(r)}\n${dn(r.roboczodni)} dni · wynik ${zl0(r.wynik)} zł\nna dzień: ${zl0(r.naDzien!)} zł`} />
+          className="cursor-pointer" onClick={() => onPick(r.job.id as string)} data-tip={`${r.job.numer} ${nazwa(r)}\n${dn(r.roboczodni)} dni · wynik ${zl0(r.wynik)} zł\nzarobek na dzień: ${zl0(r.naDzien!)} zł`} />
       ))}
     </svg>
   );
