@@ -27,8 +27,30 @@ test('płace: godziny wpisane w tabeli i zaliczka liczą „do wypłaty” w roz
   await wybierz('Rok', rok);
   if (info.project.name.startsWith('iPhone')) await wybierz('Miesiąc', 'Marzec'); // telefon: jeden miesiąc naraz
   const pole = page.getByLabel(new RegExp(`^Godziny ${os.nazwa}, Mar\\w* ${rok}$`));
+  const tel = info.project.name.startsWith('iPhone');
+  const klik = (name: string) => page.getByRole('button', { name, exact: true }).last().click();
   await pole.fill('100');
+  await klik('Zapisz');
+  // bez „Zapisz” nic się nie zmienia, „Anuluj” wraca do zapisanej wartości
+  await pole.fill('7');
   await pole.press('Tab');
+  await expect(page.getByText(tel ? 'Niezapisane · było: 100' : 'Niezapisane zmiany: 1')).toBeVisible();
+  await klik('Anuluj');
+  await expect(pole).toHaveValue('100');
+  // pomyłka zapisana: „Cofnij” przywraca poprzednie godziny
+  await pole.fill('10');
+  await klik('Zapisz');
+  await expect(page.getByText(`${os.nazwa}, marzec ${rok}: 100 → 10`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zapisz', exact: true })).toHaveCount(0);
+  await klik('Cofnij');
+  await expect(pole).toHaveValue('100');
+  if (tel) {
+    // przywrócenie wcześniejszej wartości z historii
+    await page.getByRole('button', { name: `Poprzednie godziny: ${os.nazwa}` }).click();
+    await page.getByRole('button', { name: `Wstaw poprzednie godziny 10: ${os.nazwa}` }).click();
+    await expect(pole).toHaveValue('10');
+    await klik('Anuluj');
+  }
   await widok('Rozliczenie miesiąca');
   await wybierz('Miesiąc', 'Marzec');
   // 100 h × 30 zł − 1000 zł zaliczki

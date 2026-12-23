@@ -40,6 +40,7 @@ export function routes(app: Hono, deps: AppDeps): void {
   });
   app.delete('/api/payroll/rates/:id', admin, (c) => { svc.removeRate(db, me(c).id, c.req.param('id')); return c.json({ ok: true }); });
 
+  app.get('/api/payroll/months/:personId/:miesiac/historia', admin, (c) => c.json(svc.historiaGodzin(db, c.req.param('personId'), c.req.param('miesiac'))));
   app.put('/api/payroll/months/:personId/:miesiac', admin, async (c) => {
     const { personId, miesiac } = c.req.param();
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(miesiac)) throw new HTTPException(400, { message: 'Zły miesiąc (RRRR-MM)' });

@@ -57,11 +57,11 @@ export function createStore(): Store {
   const persist = () => {
     const es = [...dirty];
     dirty.clear();
-    const writeLast = lastDirty;
+    const writeLast = lastDirty, upTo = last; // wartość z tej chwili: późniejsza wyprzedziłaby rekordy z następnego zapisu
     lastDirty = false;
     saving = saving.then(async () => {
       for (const e of es) await set(KEY(e), [...map(e).values()]);
-      if (writeLast) await set('last', last);
+      if (writeLast) await set('last', upTo);
     }).catch((err) => console.error('IndexedDB', err));
   };
   const note = (e: string, id: string) => {

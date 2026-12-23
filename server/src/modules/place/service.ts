@@ -1,9 +1,9 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { newId, type Parametry, type PayrollEntryCreate, type PayrollEntryUpdate, type PayrollMonth, type PayrollPerson, type PayrollRateCreate, type PayrollRateUpdate } from '@etner/shared';
 import { recordChange } from '../../core/changes.js';
 import type { Db } from '../../core/db.js';
-import { settings } from '../../core/schema-base.js';
+import { changes, settings } from '../../core/schema-base.js';
 import { schedulePeople } from '../uzytkownicy/schema.js';
 import { payrollEntries, payrollMonths, payrollPeople, payrollRates } from './schema.js';
 
@@ -90,6 +90,16 @@ export function setMonth(db: Db, userId: string, personId: string, miesiac: stri
   const row = db.update(payrollMonths).set({ ...d, updatedAt: at }).where(eq(payrollMonths.id, old.id)).returning().get();
   recordChange(db, userId, 'payroll_months', old.id, 'update', old, row);
   return row;
+}
+
+/** Wcześniejsze godziny osoby w miesiącu (z dziennika zmian, od ostatniej), do przywrócenia po pomyłce: `at` = kiedy je nadpisano. */
+export function historiaGodzin(db: Db, personId: string, miesiac: string): { at: string; godziny: number }[] {
+  const ids = db.select({ id: payrollMonths.id }).from(payrollMonths).where(and(eq(payrollMonths.personId, personId), eq(payrollMonths.miesiac, miesiac))).all().map((r) => r.id);
+  if (!ids.length) return [];
+  type R = { godziny: number | null } | null;
+  return db.select().from(changes).where(and(eq(changes.entity, 'payroll_months'), inArray(changes.entityId, ids))).orderBy(desc(changes.seq)).all()
+    .map((c) => ({ at: c.at, godziny: (c.before as R)?.godziny ?? null, po: c.action === 'delete' ? null : (c.after as R)?.godziny ?? null }))
+    .filter((c) => c.godziny !== null && c.godziny !== c.po).slice(0, 10).map((c) => ({ at: c.at, godziny: c.godziny! }));
 }
 
 // ---------- parametry ----------

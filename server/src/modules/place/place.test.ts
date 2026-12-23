@@ -74,6 +74,12 @@ describe('płace – API', () => {
     expect(deps.db.select().from(payrollMonths).all()[0]!.deletedAt).toBeTruthy();
     await app.request(m, req(admin, 'PUT', { godziny: 100, kosztUmowyGr: null })); // po usunięciu nowy wiersz
     expect(deps.db.select().from(payrollMonths).all()).toHaveLength(2);
+    // wcześniejsze godziny do przywrócenia: od ostatnio nadpisanych, także sprzed wyczyszczenia; zmiana samego kosztu się nie liczy
+    await app.request(m, req(admin, 'PUT', { godziny: 100, kosztUmowyGr: 5 }));
+    await app.request(m, req(admin, 'PUT', { godziny: 10.13, kosztUmowyGr: 5 }));
+    const h = await (await app.request(`${m}/historia`, req(admin, 'GET'))).json() as { godziny: number }[];
+    expect(h.map((x) => x.godziny)).toEqual([100, 168, 160]);
+    expect(await (await app.request(`/api/payroll/months/${jan.id}/2026-04/historia`, req(admin, 'GET'))).json()).toEqual([]);
     expect((await app.request(`/api/payroll/months/${jan.id}/2026-13`, req(admin, 'PUT', { godziny: 1, kosztUmowyGr: null }))).status).toBe(400);
   });
 
