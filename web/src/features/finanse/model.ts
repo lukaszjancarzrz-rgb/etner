@@ -130,20 +130,36 @@ export function wynikZlecenia(jobId: string, revenues: Rec[], entries: Rec[], ko
   return { przychod, materialy, dni, godziny, robocizna, wynik, marza: przychod ? wynik / przychod : null, pozycje };
 }
 
-/** Wiersz zakładki „Wyniki zleceń”: wynik + miesiąc zlecenia, roboczodni i wynik na roboczodzień. */
-export type WierszZlecenia = WynikZlecenia & { job: Rec; miesiac: string; bezFaktury: boolean; roboczodni: number; naDzien: number | null; pierwszyDzien: string | null; ostatniDzien: string | null };
+/**
+ * Roboczodni zleceń wg dnia (zlecenie → dzień → liczba). Osoba z Czasomierzem ma w dniu 1 roboczodzień bez względu na liczbę godzin (właściciel 2026-12-23),
+ * podzielony między wpisy tego dnia proporcjonalnie do czasu; bez Czasomierza – wpisy harmonogramu (½ dnia = 0,5).
+ */
+export function dniZlecen(entries: Rec[], wpisyCzasu: Rec[]): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  const add = (jobId: string, dzien: string, v: number) => { const m = out.get(jobId) ?? new Map<string, number>(); m.set(dzien, (m.get(dzien) ?? 0) + v); out.set(jobId, m); };
+  const klucz = (e: Rec) => `${e.personId}|${e.dzien}`, ms = (e: Rec) => Date.parse(e.do) - Date.parse(e.od);
+  const czas = wpisyCzasu.filter((e) => live(e) && e.do), razem = new Map<string, number>();
+  for (const e of czas) razem.set(klucz(e), (razem.get(klucz(e)) ?? 0) + ms(e));
+  for (const e of czas) if (e.jobId && ms(e) > 0) add(e.jobId as string, e.dzien as string, ms(e) / razem.get(klucz(e))!);
+  for (const e of entries) if (live(e) && e.jobId && !razem.has(klucz(e))) add(e.jobId as string, e.dzien as string, e.polDnia ? 0.5 : 1);
+  return out;
+}
+
+/** Wiersz zakładki „Wyniki zleceń”: wynik + miesiąc zlecenia, roboczodni (razem i wg dnia) i wynik na roboczodzień. */
+export type WierszZlecenia = WynikZlecenia & { job: Rec; miesiac: string; bezFaktury: boolean; roboczodni: number; dniPracy: [string, number][]; naDzien: number | null; pierwszyDzien: string | null; ostatniDzien: string | null };
 
 /**
  * Wyniki zleceń w okresie (RRRR-MM od–do, właściciel 2026-11-20): miesiąc zlecenia wg faktury (ostatni miesiąc przychodu) albo wg ostatniego dnia pracy.
- * Zlecenia zamknięte bez faktury też (przychód 0, „brak faktury”; miesiąc = ostatni dzień pracy). Roboczodni = dni z harmonogramu + godziny z Czasomierza ÷ godziny dnia.
+ * Zlecenia zamknięte bez faktury też (przychód 0, „brak faktury”; miesiąc = ostatni dzień pracy). Roboczodni – dniZlecen.
  */
 export function wynikiOkresu(jobs: Rec[], revenues: Rec[], entries: Rec[], koszt: KosztDnia, czas: CzasRobocizny | undefined,
-  o: { od: string; do: string; wg: 'faktura' | 'praca'; zamkniete: (job: Rec) => boolean; godzDnia: (miesiac: string) => number }): WierszZlecenia[] {
+  o: { od: string; do: string; wg: 'faktura' | 'praca'; zamkniete: (job: Rec) => boolean }): WierszZlecenia[] {
   const rev = new Map<string, string[]>(), dni = new Map<string, string[]>();
   const add = (m: Map<string, string[]>, k: string, v: string) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
   for (const r of revenues) { const mm = live(r) && r.jobId && r.sposob !== 'zwrot' ? miesiacWiersza(r) : null; if (mm) add(rev, r.jobId as string, mm); }
   for (const e of entries) if (live(e) && e.jobId) add(dni, e.jobId as string, String(e.dzien));
   for (const e of czas?.wpisy ?? []) if (live(e) && e.jobId && e.do) add(dni, e.jobId as string, String(e.dzien));
+  const praca = dniZlecen(entries, czas?.wpisy ?? []);
   const out: WierszZlecenia[] = [];
   for (const job of jobs) {
     if (!live(job)) continue;
@@ -153,8 +169,9 @@ export function wynikiOkresu(jobs: Rec[], revenues: Rec[], entries: Rec[], koszt
     const miesiac = bezFaktury || (o.wg === 'praca' && ostatni) ? ostatni!.slice(0, 7) : ms.sort().at(-1)!;
     if (miesiac < o.od || miesiac > o.do) continue;
     const w = wynikZlecenia(job.id as string, revenues, entries, koszt, czas);
-    const roboczodni = w.pozycje.reduce((s, x) => s + x.dni + x.godziny / o.godzDnia(x.miesiac), 0);
-    out.push({ ...w, job, miesiac, bezFaktury, roboczodni, naDzien: roboczodni ? w.wynik / roboczodni : null, pierwszyDzien: ds[0] ?? null, ostatniDzien: ostatni });
+    const dniPracy = [...(praca.get(job.id as string) ?? [])].sort((a, b) => a[0].localeCompare(b[0]));
+    const roboczodni = dniPracy.reduce((s, [, v]) => s + v, 0);
+    out.push({ ...w, job, miesiac, bezFaktury, roboczodni, dniPracy, naDzien: roboczodni ? w.wynik / roboczodni : null, pierwszyDzien: ds[0] ?? null, ostatniDzien: ostatni });
   }
   return out;
 }

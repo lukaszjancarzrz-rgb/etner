@@ -1,5 +1,5 @@
 import { ArrowRight, Briefcase, X } from '@phosphor-icons/react';
-import { fmtMinuty, fmtZl, parametryMiesiaca, SPOSOB_LABEL, type Sposob } from '@etner/shared';
+import { fmtMinuty, fmtZl, SPOSOB_LABEL, type Sposob } from '@etner/shared';
 import { useMemo, useState } from 'react';
 import { dayShort, matches, today, useDict, useStatusGroup } from '../../core/data.js';
 import { useDesk } from '../../core/layout/status.js';
@@ -13,7 +13,7 @@ import { Search } from '../../core/ui/search.js';
 import { Select } from '../../core/ui/select.js';
 import { Table, Td, Th, Tr, useSort } from '../../core/ui/table.js';
 import { Tips } from '../../core/ui/tip.js';
-import { useCzasRobocizny, useKosztDnia, useParametry } from '../place/dane.js';
+import { useCzasRobocizny, useKosztDnia } from '../place/dane.js';
 import { wynikiOkresu, type WierszZlecenia } from './model.js';
 import { Poziome, Wykres } from './Wykresy.js';
 
@@ -35,7 +35,7 @@ function useF<K extends keyof typeof pamiec>(k: K, init: NonNullable<(typeof pam
 export function WynikiZlecen({ rok }: { rok: string }) {
   const desk = useDesk();
   const jobs = useEntities('jobs'), revenues = useEntities('revenues'), entries = useEntities('schedule_entries'), clients = useEntities('clients');
-  const koszt = useKosztDnia(), czas = useCzasRobocizny(), parametry = useParametry() ?? {};
+  const koszt = useKosztDnia(), czas = useCzasRobocizny();
   const grupa = useStatusGroup(), kolor = useCatColor();
   const branze = useDict('kategoria'), ekipy = useDict('ekipa');
   const [od, setOd] = useF('od', `${rok}-01`);
@@ -50,8 +50,7 @@ export function WynikiZlecen({ rok }: { rok: string }) {
   const wszystkie = useMemo(() => wynikiOkresu(jobs, revenues, entries, koszt, czas, {
     od: od || '0000-00', do: doo || '9999-99', wg,
     zamkniete: (j) => grupa(j.status as string) === 'zamkniete' || j.status === 'Do rozliczenia',
-    godzDnia: (m) => parametryMiesiaca(parametry, m).godzDnia,
-  }), [jobs, revenues, entries, koszt, czas, od, doo, wg, grupa, parametry]);
+  }), [jobs, revenues, entries, koszt, czas, od, doo, wg, grupa]);
   const list = useMemo(() => wszystkie.filter((r) => (branza === ALL || r.job.kategoria === branza) && (ekipa === ALL || r.job.ekipa === ekipa)
     && (!q || matches(q, r.job.numer as string, klient.get(r.job.clientId as string)))), [wszystkie, branza, ekipa, q, klient]);
   const { rows, by } = useSort(list, { nr: (r) => r.job.numer, klient: (r) => klient.get(r.job.clientId as string), kat: (r) => r.job.kategoria, mc: (r) => r.miesiac, dni: (r) => r.roboczodni,
@@ -190,21 +189,13 @@ function Rozrzut({ rows, nazwa, sel, onPick }: { rows: WierszZlecenia[]; nazwa: 
 
 /** Panel zlecenia: od przychodu do wyniku, robocizna wg osób, dni pracy w czasie, faktury, link do karty. */
 function Szczegoly({ r, nazwa, onClose }: { r: WierszZlecenia; nazwa: string; onClose?: () => void }) {
-  const people = useEntities('schedule_people'), revenues = useEntities('revenues'), entries = useEntities('schedule_entries'), czas = useEntities('time_entries');
-  const parametry = useParametry() ?? {};
+  const people = useEntities('schedule_people'), revenues = useEntities('revenues');
   const kto = (id: string) => people.find((p) => p.id === id)?.nazwa ?? '?';
   const osoby = useMemo(() => {
     const m = new Map<string, { dni: number; h: number; koszt: number }>();
     for (const x of r.pozycje) { const v = m.get(x.personId) ?? { dni: 0, h: 0, koszt: 0 }; v.dni += x.dni; v.h += x.godziny; v.koszt += x.koszt; m.set(x.personId, v); }
     return [...m].sort((a, b) => b[1].koszt - a[1].koszt);
   }, [r]);
-  // dni pracy: wpisy harmonogramu (½ dnia = 0,5) i godziny z Czasomierza ÷ godziny dnia
-  const dni = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const e of entries) if (!e.deletedAt && e.jobId === r.job.id) m.set(e.dzien, (m.get(e.dzien) ?? 0) + (e.polDnia ? 0.5 : 1));
-    for (const e of czas) if (!e.deletedAt && e.do && e.jobId === r.job.id) m.set(e.dzien, (m.get(e.dzien) ?? 0) + (Date.parse(e.do) - Date.parse(e.od)) / 3_600_000 / parametryMiesiaca(parametry, String(e.dzien).slice(0, 7)).godzDnia);
-    return [...m].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [entries, czas, r.job.id, parametry]);
   const faktury = revenues.filter((x) => !x.deletedAt && x.jobId === r.job.id);
   const opis = [r.job.kategoria, r.job.krotkiOpis, r.pierwszyDzien && `${dayShort(r.pierwszyDzien)}${r.ostatniDzien && r.ostatniDzien !== r.pierwszyDzien ? ` – ${dayShort(r.ostatniDzien)}` : ''}`].filter(Boolean).join(' · ');
   return (
@@ -225,7 +216,7 @@ function Szczegoly({ r, nazwa, onClose }: { r: WierszZlecenia; nazwa: string; on
               <span className="tabular-nums text-ink-2">{[v.dni ? `${dn(v.dni)} dni` : '', v.h ? fmtMinuty(v.h * 60) : ''].filter(Boolean).join(' + ')} · {zl0(v.koszt)} zł</span>
             </li>);
         })}</ul></Tips></div>}
-      {dni.length > 0 && <div className="grid gap-2"><h4 className="font-bold">Dni pracy w czasie</h4><Tips><Dni dni={dni} /></Tips></div>}
+      {r.dniPracy.length > 0 && <div className="grid gap-2"><h4 className="font-bold">Dni pracy w czasie</h4><Tips><Dni dni={r.dniPracy} /></Tips></div>}
       {faktury.length > 0 && <p className="text-sm text-ink-2">Faktury: {faktury.map((f) => `${f.nrFaktury || SPOSOB_LABEL[f.sposob as Sposob]} · ${fmtZl(f.nettoGr as number)} netto`).join('; ')}</p>}
       {r.bezFaktury && <p className="text-sm font-semibold text-danger">Brak faktury przy zleceniu – przychód 0 zł.</p>}
       <a href={`#zl/${r.job.id}`} className="inline-flex items-center gap-2 font-bold text-action hover:underline">Otwórz kartę zlecenia<ArrowRight className="h-4 w-4" /></a>

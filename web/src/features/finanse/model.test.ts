@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kontrolaKpir, rozliczoneBezPrzychodu, statystyki, sumaMiesiaca, sumaOkresu, wynikiOkresu, wynikRoku, wynikZlecenia } from './model.js';
+import { dniZlecen, kontrolaKpir, rozliczoneBezPrzychodu, statystyki, sumaMiesiaca, sumaOkresu, wynikiOkresu, wynikRoku, wynikZlecenia } from './model.js';
 import type { Rec } from '../../core/store.js';
 
 describe('rozliczoneBezPrzychodu', () => {
@@ -83,18 +83,32 @@ describe('wyniki zleceń w okresie', () => {
     { id: 'e3', jobId: 'b', personId: 'p', dzien: '2026-11-03' }, { id: 'e4', jobId: 'c', personId: 'p', dzien: '2026-11-04' },
   ];
   const czas = { wpisy: [{ id: 't1', jobId: 'a', personId: 'q', dzien: '2026-10-30', od: '2026-10-30T06:00:00Z', do: '2026-10-30T11:00:00Z' }], godzina: () => 5_000 };
-  const o = { od: '2026-11', do: '2026-11', wg: 'faktura' as const, zamkniete: (j: Rec) => j.status === 'Zakończone', godzDnia: () => 10 };
+  const o = { od: '2026-11', do: '2026-11', wg: 'faktura' as const, zamkniete: (j: Rec) => j.status === 'Zakończone' };
   it('miesiąc wg faktury, zamknięte bez faktury, roboczodni i wynik na dzień', () => {
     const w = wynikiOkresu(jobs, revenues, entries, () => 40_000, czas, o);
     expect(w.map((x) => x.job.id).sort()).toEqual(['a', 'b']); // c – w realizacji bez faktury; d – faktura we wrześniu
     const a = w.find((x) => x.job.id === 'a')!;
-    expect(a).toMatchObject({ miesiac: '2026-11', bezFaktury: false, roboczodni: 1.5 + 0.5, pierwszyDzien: '2026-10-28', ostatniDzien: '2026-10-30' });
+    expect(a).toMatchObject({ miesiac: '2026-11', bezFaktury: false, roboczodni: 1.5 + 1, dniPracy: [['2026-10-28', 1], ['2026-10-29', 0.5], ['2026-10-30', 1]], pierwszyDzien: '2026-10-28', ostatniDzien: '2026-10-30' });
     expect(a.robocizna).toBe(1.5 * 40_000 + 5 * 5_000);
-    expect(a.naDzien).toBe(a.wynik / 2);
+    expect(a.naDzien).toBe(a.wynik / 2.5);
     expect(w.find((x) => x.job.id === 'b')).toMatchObject({ bezFaktury: true, przychod: 0, miesiac: '2026-11' });
   });
   it('miesiąc wg ostatniego dnia pracy', () => {
     const w = wynikiOkresu(jobs, revenues, entries, () => 40_000, czas, { ...o, od: '2026-10', do: '2026-10', wg: 'praca' });
     expect(w.map((x) => x.job.id)).toEqual(['a']);
+  });
+});
+
+describe('dniZlecen', () => {
+  const t = (personId: string, jobId: string | null, h1: number, h2: number, dzien = '2026-12-18') =>
+    ({ id: `${personId}${h1}`, personId, jobId, dzien, od: `${dzien}T${String(h1).padStart(2, '0')}:00:00Z`, do: `${dzien}T${String(h2).padStart(2, '0')}:00:00Z` });
+  const suma = (m?: Map<string, number>) => [...(m ?? [])].reduce((s, [, v]) => s + v, 0);
+  it('2 osoby po 11 h jednego dnia = 2 dni; harmonogram tego dnia nie dolicza się drugi raz', () => {
+    const plan = [{ id: 'h', personId: 'p', jobId: 'a', dzien: '2026-12-18' }, { id: 'h2', personId: 'p', jobId: 'a', dzien: '2026-12-19', polDnia: true }];
+    expect([...dniZlecen(plan, [t('p', 'a', 6, 17), t('q', 'a', 6, 17)]).get('a')!]).toEqual([['2026-12-18', 2], ['2026-12-19', 0.5]]);
+  });
+  it('kilka wpisów osoby w dniu dzieli 1 dzień wg czasu; trwające, usunięte i 0 min pominięte', () => {
+    const d = dniZlecen([], [t('p', 'a', 6, 12), t('p', 'b', 12, 14), t('p', null, 14, 16), { ...t('p', 'b', 16, 17), do: null }, { ...t('p', 'b', 17, 19), deletedAt: 'x' }, t('q', 'c', 6, 6)]);
+    expect(suma(d.get('a'))).toBeCloseTo(0.6); expect(suma(d.get('b'))).toBeCloseTo(0.2); expect(d.has('c')).toBe(false);
   });
 });
