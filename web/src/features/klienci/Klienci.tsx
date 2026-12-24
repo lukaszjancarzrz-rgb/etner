@@ -1,6 +1,6 @@
 import { fmtZl } from '@etner/shared';
 import { TitleCount } from '../../core/layout/TopBar.js';
-import { ArrowLeft, ArrowsMerge, Briefcase, EnvelopeSimple, MagnifyingGlass, MapPin, NavigationArrow, PencilSimple, Phone, UsersThree } from '@phosphor-icons/react';
+import { ArrowsMerge, Briefcase, EnvelopeSimple, MagnifyingGlass, MapPin, NavigationArrow, PencilSimple, Phone, UsersThree } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { fmtDay, mapsUrl, matches, telHref, useIsAdmin, useLoading, useStatusGroup } from '../../core/data.js';
 import { useDesk } from '../../core/layout/status.js';
@@ -48,7 +48,7 @@ function ClientList() {
   if (loading) return <div className="mx-auto grid max-w-3xl gap-3 p-4" aria-busy="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16" />)}</div>;
   return (
     <section className={cn('mx-auto grid gap-4 px-4 py-4', desk ? 'max-w-[1400px] px-8 py-5' : 'max-w-3xl')}>
-      <a href="#wiecej" className="inline-flex h-11 items-center gap-2 justify-self-start font-semibold text-action"><ArrowLeft className="h-5 w-5" />Więcej</a>
+      <BackLink fallback="#wiecej" />
       <label className="relative desk:w-[22rem]">
         <span className="sr-only">Szukaj klienta</span>
         <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink-2" />

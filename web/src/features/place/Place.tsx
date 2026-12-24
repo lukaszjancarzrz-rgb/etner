@@ -4,6 +4,7 @@ import { useDesk } from '../../core/layout/status.js';
 import { useEntities } from '../../core/store.js';
 import { Segmented } from '../../core/ui/bits.js';
 import { cn } from '../../core/ui/cn.js';
+import { useView, type Route } from '../../routes.js';
 import { Select } from '../../core/ui/select.js';
 import { MIES_PELNE, poprzedniMiesiac } from './fmt.js';
 import { Godziny } from './Godziny.js';
@@ -14,19 +15,18 @@ import { Urlopy } from './Urlopy.js';
 import { Wpisy } from './Wpisy.js';
 import { Wykresy } from './Wykresy.js';
 
-// zakładka, rok i miesiąc zostają po wyjściu z ekranu
+// rok i miesiąc zostają po wyjściu z ekranu
 const prev = poprzedniMiesiac(today());
-const pamiec: { tab?: string; rok?: string; mies?: string } = {};
+const pamiec: { rok?: string; mies?: string } = {};
 
 /** Płace (admin): rozliczenie miesiąca, godziny, zaliczki i dodatki, urlopy, podsumowanie roku, wykresy i dane pracowników. */
-export function Place() {
+export function Place({ route }: { route: Route }) {
   const desk = useDesk();
   type Tab = 'rozliczenie' | 'godziny' | 'wpisy' | 'urlopy' | 'podsumowanie' | 'wykresy' | 'pracownicy';
   const TABS: { v: Tab; label: string }[] = [{ v: 'rozliczenie', label: 'Rozliczenie miesiąca' }, { v: 'godziny', label: 'Godziny' }, { v: 'wpisy', label: 'Zaliczki i dodatki' }, { v: 'urlopy', label: 'Urlopy' }, { v: 'podsumowanie', label: 'Podsumowanie' }, { v: 'wykresy', label: 'Wykresy' }, { v: 'pracownicy', label: 'Pracownicy' }];
-  const [tab, setTabState] = useState<Tab>(() => (pamiec.tab as Tab) ?? 'rozliczenie');
+  const [tab, setTab] = useView(route, TABS.map((t) => t.v));
   const [rok, setRokState] = useState(pamiec.rok ?? prev.slice(0, 4));
   const [mies, setMiesState] = useState(pamiec.mies ?? prev.slice(5));
-  const setTab = (t: Tab) => { pamiec.tab = t; setTabState(t); };
   const setRok = (r: string) => { pamiec.rok = r; setRokState(r); };
   const setMies = (m: string) => { pamiec.mies = m; setMiesState(m); };
   const months = useEntities('payroll_months'), wpisy = useEntities('payroll_entries');

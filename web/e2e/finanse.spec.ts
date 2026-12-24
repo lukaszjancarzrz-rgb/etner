@@ -115,7 +115,7 @@ test('Finanse 3b: Wynik z kosztami pracowników, Kontrola KPiR, Statystyki', asy
   const jobId = await page.evaluate(async () => ((await (await fetch('/api/jobs')).json()) as { id: string }[])[0]!.id);
   await page.evaluate((id) => { location.hash = `#zl/${id}`; }, jobId);
   await page.getByRole('link', { name: 'Wróć' }).click();
-  await expect(page).toHaveURL(/#fin$/);
+  await expect(page).toHaveURL(/#fin\/stat$/);
   await expect(page.getByRole('radio', { name: 'Statystyki' })).toHaveAttribute('aria-checked', 'true');
 });
 

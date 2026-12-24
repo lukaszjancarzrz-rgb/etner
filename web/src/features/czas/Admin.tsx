@@ -9,6 +9,7 @@ import { Button } from '../../core/ui/button.js';
 import { Combobox } from '../../core/ui/combobox.js';
 import { Select } from '../../core/ui/select.js';
 import { Table, Td, Th, Tr } from '../../core/ui/table.js';
+import { useView, type Route } from '../../routes.js';
 import { useMojaOsoba, useNow, useOpisZlecenia, useWpisy } from './dane.js';
 import { dm, filtruj, minuty, poprawione, roznica, sumyDni, sumyMiesiac, tydzien, tydzienTekst, wTygodniu, wgDni, type Rodzaj } from './model.js';
 import { odDo, Uwagi, useWybor } from './ui.js';
@@ -16,7 +17,7 @@ import { WpisForm } from './WpisForm.js';
 
 type Tab = 'teraz' | 'wpisy' | 'sumy' | 'moj';
 
-// zakładka i filtry przetrwają wyjście do karty zlecenia i „Wróć” (ekran montuje się od nowa); do odświeżenia strony
+// filtry przetrwają wyjście do karty zlecenia i „Wróć” (ekran montuje się od nowa); do odświeżenia strony
 const pamiec = new Map<string, unknown>();
 function usePamiec<T>(k: string, init: T) {
   const [v, set] = useState<T>(() => (pamiec.has(k) ? pamiec.get(k) as T : init));
@@ -24,10 +25,10 @@ function usePamiec<T>(k: string, init: T) {
 }
 
 /** Czasomierz u admina: Teraz / Wpisy / Sumy (+ Mój czas, gdy admin ma kolumnę w harmonogramie). */
-export function Admin({ moj }: { moj: React.ReactNode }) {
+export function Admin({ route, moj }: { route: Route; moj: React.ReactNode }) {
   const desk = useDesk();
   const osoba = useMojaOsoba();
-  const [tab, setTab] = usePamiec<Tab>('tab', 'teraz');
+  const [tab, setTab] = useView<Tab>(route, ['teraz', 'wpisy', 'sumy', 'moj']);
   const TABS: { v: Tab; label: string }[] = [{ v: 'teraz', label: 'Teraz' }, { v: 'wpisy', label: 'Wpisy' }, { v: 'sumy', label: 'Sumy' }, ...(osoba ? [{ v: 'moj' as Tab, label: 'Mój czas' }] : [])];
   return (
     <section aria-label="Czasomierz" className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-4 desk:px-8 desk:py-5">

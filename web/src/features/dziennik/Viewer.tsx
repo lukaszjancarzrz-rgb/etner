@@ -1,30 +1,12 @@
 import * as D from '@radix-ui/react-dialog';
 import { ArrowsIn, ArrowsOut, CaretLeft, CaretRight, MagnifyingGlassPlus, X } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
+import { useBackClose } from '../../core/back.js';
 import type { Rec } from '../../core/store.js';
 import { cn } from '../../core/ui/cn.js';
 import { toast } from '../../core/ui/toast.js';
 import { updateVia } from '../../core/write.js';
 import { KlientToggle, fileUrl } from './Diary.js';
-
-/**
- * „Wstecz” (Android, przeglądarka) zamyka warstwę zamiast wychodzić z aplikacji: warstwa dokłada wpis historii
- * z tym samym adresem (bez hashchange, router stoi), a `layer` w stanie mówi, która warstwa jest na wierzchu.
- */
-export function useBackClose(onClose: () => void): void {
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const depth = ((history.state as { layer?: number } | null)?.layer ?? 0) + 1;
-    history.pushState({ ...(history.state as object | null), layer: depth }, '');
-    const pop = () => { if (((history.state as { layer?: number } | null)?.layer ?? 0) < depth) close.current(); };
-    addEventListener('popstate', pop);
-    return () => {
-      removeEventListener('popstate', pop);
-      if ((history.state as { layer?: number } | null)?.layer === depth) history.back(); // zamknięte przyciskiem: zdejmij swój wpis
-    };
-  }, []);
-}
 
 /** Podgląd pełnoekranowy: strzałki, klawiatura, przesunięcie palcem; admin przełącza „W paszporcie dla klienta”. */
 export function Viewer({ photos, index, onIndex, onClose, admin }: { photos: Rec[]; index: number; onIndex: (i: number) => void; onClose: () => void; admin: boolean }) {

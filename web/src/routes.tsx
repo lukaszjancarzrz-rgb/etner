@@ -1,5 +1,6 @@
 import { BellRinging, Briefcase, CalendarDots, Coins, DotsThreeCircle, GearSix, Handshake, IdentificationCard, ListChecks, Package, ShoppingCart, SunHorizon, Timer, Toolbox, UserGear, UsersThree, Van, Wallet, Wrench, type Icon } from '@phosphor-icons/react';
-import { lazy, useSyncExternalStore, type ComponentType } from 'react';
+import { lazy, useEffect, useSyncExternalStore, type ComponentType } from 'react';
+import { depth } from './core/back.js';
 import { More } from './screens/More.js';
 import { Zaplecze } from './screens/Zaplecze.js';
 
@@ -73,7 +74,10 @@ export const screens: Record<string, Screen> = {
 };
 
 /** Pakiet ekranu z adresu startowego pobierany od razu, równolegle z danymi z urządzenia (krótszy łańcuch do LCP). */
-export const preloadScreen = (hash: string): void => { void (screens[parseHash(hash).screen]!.component as { preload?: () => Promise<unknown> }).preload?.().catch(() => {}); };
+const preload = (s: Screen) => (s.component as { preload?: () => Promise<unknown> }).preload?.().catch(() => {});
+export const preloadScreen = (hash: string): void => { void preload(screens[parseHash(hash).screen]!); };
+/** Pozostałe ekrany użytkownika w tle, po kolei: pierwsze wejście w zakładkę nie czeka na sieć. */
+export const preloadRest = async (admin: boolean): Promise<void> => { for (const s of Object.values(screens)) if (admin || !s.admin) await preload(s); };
 
 let cached: { hash: string; route: Route } = { hash: '\0', route: { screen: 'harm' } };
 const snapshot = () => {
@@ -107,4 +111,21 @@ export const fromScreen = (): string => enteredFrom;
 /** Czy poprzedni ekran to `hash` (porównanie po odkodowaniu). */
 export const cameFrom = (hash: string): boolean => !!prevHash && JSON.stringify(parseHash(prevHash)) === JSON.stringify(parseHash(hash));
 
-export const go = (hash: string): void => { location.hash = hash.replace(/^#?/, '#'); };
+export const go = (hash: string): void => {
+  const h = hash.replace(/^#?/, '#');
+  if (depth()) location.replace(h); else location.hash = h; // z otwartej listy lub okna: zajmij jego wpis historii
+};
+
+// ostatni widok ekranu z zakładkami (Finanse, Płace, Czasomierz); do odświeżenia strony
+const lastView = new Map<string, string>();
+/** Widok w adresie (`#fin/koszty`): „wstecz” wraca do poprzedniego widoku, nie od razu z ekranu. Wejście bez widoku (menu) = ostatnio używany, na początku pierwszy. */
+export function useView<T extends string>({ screen, param }: Route, views: readonly T[]): [T, (v: T) => void] {
+  const view = views.find((v) => v === param) ?? views.find((v) => v === lastView.get(screen)) ?? views[0]!;
+  useEffect(() => {
+    lastView.set(screen, view);
+    if (param === view) return;
+    if (prevHash && parseHash(prevHash).screen === screen) history.back(); // pozycja menu kliknięta na tym samym ekranie: bez drugiego wpisu
+    else location.replace(`#${screen}/${view}`);
+  }, [screen, param, view]);
+  return [view, (v) => go(`#${screen}/${v}`)];
+}

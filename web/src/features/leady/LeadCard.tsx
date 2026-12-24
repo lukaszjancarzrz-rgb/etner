@@ -1,10 +1,10 @@
-import { ArrowLeft, Briefcase, EnvelopeSimple, Handshake, MapPin, NavigationArrow, PencilSimple, Phone, Trash } from '@phosphor-icons/react';
+import { Briefcase, EnvelopeSimple, Handshake, MapPin, NavigationArrow, PencilSimple, Phone, Trash } from '@phosphor-icons/react';
 import { fmtZl } from '@etner/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { fmtDay, fmtWhen, mapsUrl, telHref, today, useDict, useLoading, useMe, useNames, useStatusGroup } from '../../core/data.js';
 import { outbox } from '../../core/outbox.js';
 import { store, useEntities, useEntity, type Rec } from '../../core/store.js';
-import { Badge, Empty, SectionTitle, Textarea } from '../../core/ui/bits.js';
+import { BackLink, Badge, Empty, SectionTitle, Textarea } from '../../core/ui/bits.js';
 import { Button } from '../../core/ui/button.js';
 import { CatTab } from '../../core/ui/category.js';
 import { cn } from '../../core/ui/cn.js';
@@ -55,7 +55,7 @@ export function LeadCard({ id, highlight }: { id: string; highlight?: string }) 
 
   return (
     <article className="grid gap-4 px-4 py-4 desk:px-0 desk:py-0">
-      <a href="#leady" className="inline-flex h-11 items-center gap-2 justify-self-start font-semibold text-action desk:hidden"><ArrowLeft className="h-5 w-5" />Leady</a>
+      <BackLink fallback="#leady" className="desk:hidden" />
       <div className="overflow-hidden rounded-[4px] border border-line bg-card">
         <div className="grid gap-4 p-5">
           <div className="flex items-start justify-between gap-3">

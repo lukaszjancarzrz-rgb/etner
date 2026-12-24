@@ -18,18 +18,18 @@ import { Wynik } from './Wynik.js';
 import { Wykresy } from './Wykresy.js';
 import { WynikiZlecen } from './WynikiZlecen.js';
 import { useEntities } from '../../core/store.js';
+import { useView, type Route } from '../../routes.js';
 
 const ALL = '';
-// zakładka i rok zostają po powrocie z karty zlecenia („Wróć” z Wyników zleceń)
-const pamiec: { tab?: string; rok?: string } = {};
+// rok zostaje po powrocie z karty zlecenia („Wróć” z Wyników zleceń)
+const pamiec: { rok?: string } = {};
 
 /** Finanse (admin): przychody i koszty wybranego miesiąca albo całego roku, import miesiąca z KPiR. */
-export function Finanse() {
+export function Finanse({ route }: { route: Route }) {
   const desk = useDesk();
   type Tab = 'przychody' | 'koszty' | 'wynik' | 'zlecenia' | 'wykresy' | 'kpir' | 'stat';
   const TABS: { v: Tab; label: string }[] = [{ v: 'przychody', label: 'Przychody' }, { v: 'koszty', label: 'Koszty' }, { v: 'wynik', label: 'Wynik' }, { v: 'zlecenia', label: 'Wyniki zleceń' }, { v: 'wykresy', label: 'Wykresy' }, { v: 'kpir', label: 'KPiR' }, { v: 'stat', label: 'Statystyki' }];
-  const [tab, setTabState] = useState<Tab>(() => (pamiec.tab as Tab) ?? 'przychody');
-  const setTab = (t: Tab) => { pamiec.tab = t; setTabState(t); };
+  const [tab, setTab] = useView(route, TABS.map((t) => t.v));
   const [rok, setRokState] = useState(pamiec.rok ?? today().slice(0, 4));
   const setRok = (r: string) => { pamiec.rok = r; setRokState(r); };
   const revenues = useEntities('revenues');
