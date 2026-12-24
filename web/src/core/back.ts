@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /**
  * „Wstecz” (Android, przeglądarka) zamyka to, co jest na wierzchu (lista wyboru, okno, zdjęcie), zamiast wychodzić z ekranu.
@@ -45,6 +45,17 @@ export function useBackClose(onClose: () => void): void {
   }, []);
 }
 export function BackClose({ onClose }: { onClose: () => void }) { useBackClose(onClose); return null; }
+
+/** Lista zastąpiona kartą wraca po zamknięciu karty w to samo miejsce (przeglądarka przywraca przewinięcie, zanim lista się pokaże, więc trafia na górę). */
+export function useListScroll(card: boolean): void {
+  const y = useRef(0);
+  const was = useRef(card);
+  if (card && !was.current) y.current = scrollY; // jeszcze przed schowaniem listy
+  useLayoutEffect(() => {
+    if (was.current && !card) scrollTo(0, y.current);
+    was.current = card;
+  }, [card]);
+}
 
 /** Drugie stuknięcie w to samo miejsce, gdy nowy ekran dopiero się wczytywał: trafia w listę, która pojawiła się pod palcem (`since` = kiedy). */
 export function repeatedTap(since: number): boolean {

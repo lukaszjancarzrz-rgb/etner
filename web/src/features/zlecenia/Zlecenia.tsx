@@ -1,16 +1,17 @@
 import { doRozliczenia } from '@etner/shared';
 import { Briefcase, MagnifyingGlass, Plus } from '@phosphor-icons/react';
 import { TitleCount } from '../../core/layout/TopBar.js';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { matches, seenFor, useCrewColor, useDict, useIsAdmin, useLoading, useMe, useSeenVersion, useStatusGroup } from '../../core/data.js';
+import { useListScroll } from '../../core/back.js';
 import { freshByJob } from '../../core/badges.js';
 import { useEntities } from '../../core/store.js';
-import { Badge, Empty, SectionTitle, Segmented } from '../../core/ui/bits.js';
+import { Badge, Empty, ROW_LAZY, SectionTitle, Segmented } from '../../core/ui/bits.js';
 import { Button } from '../../core/ui/button.js';
 import { CatTab, useCatAbbr, useCatColor } from '../../core/ui/category.js';
 import { Table, Td, Th, Tr, useSort } from '../../core/ui/table.js';
 import { cn } from '../../core/ui/cn.js';
-import { Input } from '../../core/ui/input.js';
+import { SearchInput } from '../../core/ui/search.js';
 import { Skeleton } from '../../core/ui/skeleton.js';
 import { useDesk } from '../../core/layout/status.js';
 import type { Route } from '../../routes.js';
@@ -30,6 +31,7 @@ const SEKCJE = [GROUPS[0], { g: 'rozl', title: 'Do rozliczenia' }, GROUPS[1], GR
 export function Zlecenia({ route }: { route: Route }) {
   const id = route.param;
   const desk = useDesk();
+  useListScroll(!desk && !!id);
   if (desk) return <JobList selected={id} highlight={route.highlight} />;
   return (
     <div className="mx-auto max-w-[1400px]">
@@ -84,7 +86,7 @@ function JobList({ selected, highlight }: { selected?: string; highlight?: strin
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Szukaj zlecenia</span>
           <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink-2" />
-          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Klient, miejscowość, numer" className="pl-11" />
+          <SearchInput value={q} onChange={setQ} placeholder="Klient, miejscowość, numer" className="pl-11" />
         </label>
         {admin && <Button onClick={() => setCreating(true)} aria-label="Nowe zlecenie" ><Plus className="h-5 w-5" weight="bold" /><span className="hidden min-[420px]:inline">Nowe</span></Button>}
       </div>
@@ -126,13 +128,13 @@ const byMonth = (items: JobView[]): [string, JobView[]][] => {
   return out;
 };
 
-function JobRow({ j, on, nowe, missing, color }: { j: JobView; on: boolean; nowe: number; missing: boolean; color?: string }) {
+const JobRow = memo(function JobRow({ j, on, nowe, missing, color }: { j: JobView; on: boolean; nowe: number; missing: boolean; color?: string }) {
   const nazwa = j.client?.nazwa ?? j.newClient?.nazwa ?? 'Klient';
   const opis = opisZlecenia(j);
   return (
-    <li>
+    <li className={ROW_LAZY}>
       <a href={`#zl/${j.id}`} aria-current={on ? 'page' : undefined}
-        className={cn('grid grid-cols-[minmax(0,1fr)] gap-1 px-4 py-3 transition-colors duration-200', on ? 'bg-action/10' : 'hover:bg-ink/4')}>
+        className={cn('grid grid-cols-[minmax(0,1fr)] gap-1 px-4 py-3 transition-colors duration-200 focus-visible:-outline-offset-2', on ? 'bg-action/10' : 'hover:bg-ink/4')}>
         {/* plakietki zawijają się pod numer na wąskim telefonie (bez przewijania w poziomie) */}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           {j.kategoria && <><CatTab name={j.kategoria} flush className="-ml-4" /><span className="sr-only">{j.kategoria}</span></>}
@@ -154,7 +156,7 @@ function JobRow({ j, on, nowe, missing, color }: { j: JobView; on: boolean; nowe
       </a>
     </li>
   );
-}
+});
 
 /** Przełącznik „Serwisowe” (tylko zlecenia rodzaju serwis); łączy się z zakresem i branżą. */
 const SerwisToggle = ({ on, onChange, className }: { on: boolean; onChange: (v: boolean) => void; className?: string }) => (
@@ -249,7 +251,7 @@ function JobTable({ list, q, setQ, serwisowe, setSerwisowe, selected, highlight,
         <label className="relative w-[22rem]">
           <span className="sr-only">Szukaj zlecenia</span>
           <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-ink-2" />
-          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Klient, miejscowość, numer" className="pl-10" />
+          <SearchInput value={q} onChange={setQ} placeholder="Klient, miejscowość, numer" className="pl-10" />
         </label>
         {/* stała szerokość: liczby przy zakresach zmieniają się z branżą i przesuwały kafelki obok */}
         <Segmented label="Zakres" value={zakres} onChange={setZakres} className="w-[26rem] tabular-nums"

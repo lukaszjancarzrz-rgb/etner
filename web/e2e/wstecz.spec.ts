@@ -119,3 +119,29 @@ test('ekran, którego nie da się wczytać: komunikat z „Spróbuj ponownie”,
   await page.getByRole('button', { name: 'Spróbuj ponownie' }).click();
   await expect(page.getByRole('region', { name: 'Finanse' })).toBeVisible();
 });
+
+test('lista wraca po zamknięciu karty w to samo miejsce, z wpisanym szukaniem', async ({ page }, info) => {
+  await page.setViewportSize({ width: info.project.name.startsWith('iPhone') ? 390 : 1440, height: 420 }); // niski ekran: lista z demo na pewno się przewija
+  await login(page);
+  for (const [hash, karta] of [['#zl', '#zl/'], ['#leady', '#ld/'], ['#kl', '#kl/']] as const) {
+    await page.goto(`/${hash}`);
+    const wiersz = page.locator(`main a[href^="${karta}"]`).nth(3);
+    await wiersz.click({ trial: true }); // dosuwa wiersz zza dolnego menu, zanim zapamiętamy pozycję
+    const y = (await wiersz.boundingBox())!.y;
+    await wiersz.click();
+    await expect(page).toHaveURL(new RegExp(`${karta}[0-9A-Z]{26}$`));
+    await page.waitForTimeout(200);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${hash}$`));
+    await expect.poll(async () => Math.abs((await wiersz.boundingBox())!.y - y), hash).toBeLessThan(3);
+  }
+  await page.goto('/#leady');
+  const szukaj = page.getByRole('searchbox', { name: 'Szukaj leada' });
+  const wszystkie = await page.locator('main a[href^="#ld/"]').count();
+  await szukaj.fill('klima');
+  await expect.poll(() => page.locator('main a[href^="#ld/"]').count()).toBeLessThan(wszystkie);
+  await page.locator('main a[href^="#ld/"]').first().click();
+  await expect(page).toHaveURL(/#ld\//);
+  await page.goBack();
+  await expect(szukaj).toHaveValue('klima');
+});

@@ -1,15 +1,16 @@
 import { CaretDown, Handshake, MagnifyingGlass, Phone, Plus } from '@phosphor-icons/react';
 import { TitleCount } from '../../core/layout/TopBar.js';
 import { fmtZl } from '@etner/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { useListScroll } from '../../core/back.js';
 import { fmtDay, matches, today, useLoading, useStatusGroup } from '../../core/data.js';
 import { useEntities, type Rec } from '../../core/store.js';
-import { Badge, Empty, SectionTitle } from '../../core/ui/bits.js';
+import { Badge, Empty, ROW_LAZY, SectionTitle } from '../../core/ui/bits.js';
 import { Button } from '../../core/ui/button.js';
 import { CatTab, useCatAbbr, useCatColor } from '../../core/ui/category.js';
 import { Table, Td, Th, Tr, useSort } from '../../core/ui/table.js';
 import { cn } from '../../core/ui/cn.js';
-import { Input } from '../../core/ui/input.js';
+import { SearchInput } from '../../core/ui/search.js';
 import { Skeleton } from '../../core/ui/skeleton.js';
 import { useDesk } from '../../core/layout/status.js';
 import type { Route } from '../../routes.js';
@@ -21,6 +22,7 @@ import { leadSections } from './model.js';
 export function Leady({ route }: { route: Route }) {
   const id = route.screen === 'ld' ? route.param : undefined;
   const desk = useDesk();
+  useListScroll(!desk && !!id);
   // `#leady~zalegle` (powiadomienie o zaległych kontaktach): przewiń do sekcji „Zaległe kontakty” (lista może się jeszcze wczytywać)
   useEffect(() => {
     if (route.screen !== 'leady' || route.highlight !== 'zalegle') return;
@@ -81,7 +83,7 @@ function LeadList({ selected }: { selected?: string }) {
         <label className="relative min-w-0 flex-1 desk:max-w-[22rem]">
           <span className="sr-only">Szukaj leada</span>
           <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink-2" />
-          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Klient, temat, miejscowość" className="pl-11" />
+          <SearchInput value={q} onChange={setQ} placeholder="Klient, temat, miejscowość" className="pl-11" />
         </label>
         <Button onClick={() => setCreating(true)} aria-label="Nowy lead" className="desk:ml-auto desk:px-4"><Plus className="h-5 w-5" weight="bold" /><span className="hidden min-[420px]:inline">Nowy<span className="hidden desk:inline"> lead</span></span></Button>
       </div>
@@ -201,13 +203,13 @@ function LeadTable({ groups, selected, open }: { groups: Grupa[]; selected?: str
   );
 }
 
-function LeadRow({ l, on, overdue }: { l: Rec; on: boolean; overdue?: string }) {
+const LeadRow = memo(function LeadRow({ l, on, overdue }: { l: Rec; on: boolean; overdue?: string }) {
   const nazwa = nazwaOf(l);
   const next = l.nastepny && <Next l={l} overdue={overdue} />;
   return (
-    <li>
+    <li className={ROW_LAZY}>
       <a href={`#ld/${l.id}`} aria-current={on ? 'page' : undefined}
-        className={cn('grid grid-cols-[minmax(0,1fr)] gap-1 rounded-[4px] border bg-card px-4 py-3 transition-colors duration-200 hover:border-ink-2', on ? 'border-action ring-2 ring-action/25' : overdue ? 'border-danger/60' : 'border-line')}>
+        className={cn('grid grid-cols-[minmax(0,1fr)] gap-1 rounded-[4px] border bg-card px-4 py-3 transition-colors duration-200 hover:border-ink-2 focus-visible:-outline-offset-2', on ? 'border-action ring-2 ring-action/25' : overdue ? 'border-danger/60' : 'border-line')}>
         <span className="flex items-center gap-2 text-sm">
           {l.kategoria && <><CatTab name={l.kategoria} flush className="-ml-4" /><span className="sr-only">{l.kategoria}</span></>}
           {l._tmp && <span className="font-semibold text-ink-2">zapisywanie</span>}
@@ -222,4 +224,4 @@ function LeadRow({ l, on, overdue }: { l: Rec; on: boolean; overdue?: string }) 
       </a>
     </li>
   );
-}
+});

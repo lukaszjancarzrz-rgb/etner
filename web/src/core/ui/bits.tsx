@@ -2,6 +2,9 @@ import { ArrowLeft, CaretDown, type Icon } from '@phosphor-icons/react';
 import type { HTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 import { cn } from './cn.js';
 
+/** Wiersz długiej listy na telefonie: przeglądarka układa go dopiero, gdy zbliża się do ekranu (wysokość do tego czasu szacowana, potem zapamiętana). */
+export const ROW_LAZY = '[content-visibility:auto] [contain-intrinsic-size:auto_6.5rem]';
+
 /** „Wróć” do poprzedniego ekranu (historia przeglądarki); `fallback`, gdy ekran otwarto bez historii (link, powiadomienie). */
 export const BackLink = ({ fallback, className }: { fallback: string; className?: string }) => (
   <a href={fallback} onClick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }} className={cn('inline-flex h-11 items-center gap-2 justify-self-start font-semibold text-action', className)}><ArrowLeft className="h-5 w-5" />Wróć</a>

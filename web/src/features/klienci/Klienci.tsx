@@ -2,6 +2,7 @@ import { fmtZl } from '@etner/shared';
 import { TitleCount } from '../../core/layout/TopBar.js';
 import { ArrowsMerge, Briefcase, EnvelopeSimple, MagnifyingGlass, MapPin, NavigationArrow, PencilSimple, Phone, UsersThree } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
+import { useListScroll } from '../../core/back.js';
 import { fmtDay, mapsUrl, matches, telHref, useIsAdmin, useLoading, useStatusGroup } from '../../core/data.js';
 import { useDesk } from '../../core/layout/status.js';
 import { cn } from '../../core/ui/cn.js';
@@ -9,7 +10,7 @@ import { Table, Td, Th, Tr, useSort } from '../../core/ui/table.js';
 import { useEntities, useEntity, type Rec } from '../../core/store.js';
 import { BackLink, Badge, Empty, SectionTitle } from '../../core/ui/bits.js';
 import { Button } from '../../core/ui/button.js';
-import { Input } from '../../core/ui/input.js';
+import { SearchInput } from '../../core/ui/search.js';
 import { withoutEchoes } from '../../core/write.js';
 import { Skeleton } from '../../core/ui/skeleton.js';
 import type { Route } from '../../routes.js';
@@ -20,6 +21,7 @@ import { MergeDialog, SiteMergeDialog } from './Merge.js';
 import { PaszportSekcja } from '../paszport/Paszport.js';
 
 export function Klienci({ route }: { route: Route }) {
+  useListScroll(!!route.param);
   return route.param ? <ClientCard id={route.param} /> : <ClientList />;
 }
 
@@ -52,7 +54,7 @@ function ClientList() {
       <label className="relative desk:w-[22rem]">
         <span className="sr-only">Szukaj klienta</span>
         <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink-2" />
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nazwisko, telefon, miejscowość" className="pl-11" />
+        <SearchInput value={q} onChange={setQ} placeholder="Nazwisko, telefon, miejscowość" className="pl-11" />
       </label>
       {admin && !q && dups.length > 0 && <Duplicates pairs={dups} />}
       <TitleCount n={list.length} />
