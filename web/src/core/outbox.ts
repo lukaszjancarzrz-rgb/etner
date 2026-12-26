@@ -1,5 +1,5 @@
 import { newOrderedId } from '@etner/shared';
-import { delMany, getMany, keys, set } from 'idb-keyval';
+import { del, delMany, getMany, keys, set } from 'idb-keyval';
 import { ApiError, api, emit } from './api.js';
 import { store as defaultStore, type Store, type Undo } from './store.js';
 
@@ -20,6 +20,8 @@ export type Write = {
   /** Zmiana sklepu od razu; cofana automatycznie przy odrzuceniu (4xx). */
   optimistic?: (s: Store) => void;
   rollback?: (s: Store) => void;
+  /** Po odrzuceniu (4xx): true = zapis trafia na listę „Nie wysłano”. Domyślnie tylko zapisy z plikami; false, gdy formularz jest otwarty i sam oddaje treść. */
+  zachowaj?: () => boolean;
 };
 
 /** Element w IndexedDB pod `ob:<opId>` (opId rosnący = kolejność). `uploads[i]` = id już wysłanego pliku `files[i]`. */
@@ -43,6 +45,21 @@ async function readAll(): Promise<Item[]> {
   withFiles.forEach((it, n) => { const p = prog[n]; if (p) it.uploads = it.uploads.map((u, i) => u ?? p[i] ?? null); });
   return items;
 }
+
+/**
+ * Zapis odrzucony przez serwer, zachowany w telefonie pod `obx:<opId>` (lista „Nie wysłano”), dopóki ktoś go nie ponowi albo nie usunie.
+ * Bez `url` = same pliki, których serwer nie przyjął (reszta wpisu jest już zapisana).
+ */
+export type Odrzucony = Omit<Item, 'uploads' | 'undo'> & { error: string; at: string };
+const BAD = 'obx:';
+async function readBad(): Promise<Odrzucony[]> {
+  const ks = ((await keys()) as IDBValidKey[]).filter((k): k is string => typeof k === 'string' && k.startsWith(BAD)).sort();
+  return ((await getMany(ks)) as (Odrzucony | undefined)[]).filter((i): i is Odrzucony => !!i);
+}
+/** Plik nie do przyjęcia (za duży, zły format, uszkodzony) – ponawianie nic nie da. */
+const zlyPlik = (e: unknown): e is ApiError => e instanceof ApiError && [400, 413, 415].includes(e.status);
+const nazwaPliku = (f: Blob, i: number) => (f instanceof File ? f.name : `plik-${i + 1}.jpg`);
+
 const delItem = (opId: string) => delMany([key(opId), upKey(opId)]);
 
 /** Postęp wysyłania plików bieżącego zapisu (np. zdjęć wpisu): pokazywany u góry ekranu. */
@@ -54,7 +71,8 @@ const UPLOAD_PARALLEL = 3; // kilka plików naraz: przy 40+ zdjęciach kilka raz
 
 export function createOutbox({ store = defaultStore, backoff = defaultBackoff } = {} as { store?: Store; backoff?: (attempt: number) => number }) {
   let count = 0;
-  const waiting = new Map<string, { resolve: (v: unknown) => void; reject: (e: unknown) => void; rollback?: (s: Store) => void }>();
+  const waiting = new Map<string, { resolve: (v: unknown) => void; reject: (e: unknown) => void; rollback?: (s: Store) => void; zachowaj?: () => boolean }>();
+  let bad: Odrzucony[] = [];
   let saves = new Set<Promise<unknown>>(); // enqueue: element jest w IndexedDB, zanim pójdzie do serwera
   let running: Promise<void> | null = null;
   let again = false;
@@ -63,9 +81,16 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const setCount = (n: number) => { if (n !== count) { count = n; emit('outbox', n); } };
-  const refresh = async () => { setCount((await readAll()).length); };
+  const readBadList = async () => { bad = await readBad(); emit('outbox-odrzucone'); };
+  const refresh = async () => { setCount((await readAll()).length); await readBadList(); };
+  const odloz = async (it: Item, error: string, over: Partial<Odrzucony> = {}) => {
+    const { uploads: _u, undo: _n, ...rest } = it;
+    await set(BAD + it.opId, { ...rest, error, at: new Date().toISOString(), ...over } satisfies Odrzucony);
+    await readBadList();
+  };
 
   async function send(it: Item): Promise<unknown> {
+    const zle: { i: number; e: ApiError }[] = []; // jedno złe zdjęcie nie zatrzymuje tekstu i pozostałych
     const todo = it.files.map((_, i) => i).filter((i) => !it.uploads[i]);
     if (todo.length) {
       const total = it.files.length;
@@ -74,9 +99,14 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
         const worker = async () => {
           for (let i = todo.shift(); i !== undefined; i = todo.shift()) {
             const fd = new FormData();
-            fd.append('file', it.files[i]!, it.files[i] instanceof File ? (it.files[i] as File).name : `plik-${i + 1}.jpg`);
-            const r = await api<{ uploadId: string }>('/api/uploads', { method: 'POST', body: fd });
-            it.uploads[i] = r.uploadId;
+            fd.append('file', it.files[i]!, nazwaPliku(it.files[i]!, i));
+            try {
+              it.uploads[i] = (await api<{ uploadId: string }>('/api/uploads', { method: 'POST', body: fd })).uploadId;
+            } catch (e) {
+              if (!zlyPlik(e) || it.uploadsAs === 'uploadId') throw e;
+              zle.push({ i, e });
+              continue;
+            }
             await set(upKey(it.opId), it.uploads); // po restarcie plik nie pójdzie drugi raz
             setProgress({ done: it.uploads.filter(Boolean).length, total });
           }
@@ -86,8 +116,14 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
     }
     const body: Record<string, unknown> = { ...it.body, opId: it.opId };
     const k = it.uploadsAs ?? 'uploads';
-    if (it.files.length) body[k] = k === 'uploadId' ? it.uploads[0] : [...((it.body[k] as string[]) ?? []), ...it.uploads];
-    return api(it.url, { method: it.method, json: body });
+    if (it.files.length) body[k] = k === 'uploadId' ? it.uploads[0] : [...((it.body[k] as string[]) ?? []), ...it.uploads.filter(Boolean)];
+    if (!zle.length) return api(it.url, { method: it.method, json: body });
+    // bez tekstu i bez żadnego dobrego pliku serwer odrzuci zapis – wtedy właściwym powodem jest plik
+    const res = await api(it.url, { method: it.method, json: body }).catch((e: unknown) => { throw retryable(e) || it.uploads.some(Boolean) ? e : zle[0]!.e; });
+    const powod = zle.map(({ i, e }) => `${nazwaPliku(it.files[i]!, i)}: ${e.message}`).join(' ');
+    await odloz(it, powod, { url: '', body: {}, next: undefined, files: zle.map(({ i }) => it.files[i]!) });
+    emit('outbox-failed', { kind: it.kind, title: zle.length > 1 ? 'Zapisano bez części plików' : 'Zapisano bez jednego pliku', message: powod });
+    return res;
   }
 
   /** Wysyła po kolei; stan czytany z IndexedDB przed każdym elementem (inne karty mogły coś dodać lub wysłać). */
@@ -124,9 +160,11 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
           return;
         }
         if (!retryable(e)) {
+          const w = waiting.get(it.opId);
+          // nikt nie czeka (np. po ponownym otwarciu aplikacji) albo są pliki: treść zostaje w telefonie, nie tylko komunikat
+          if (it.method !== 'DELETE' && (w ? w.zachowaj?.() ?? it.files.length > 0 : true)) await odloz(it, (e as Error).message);
           await delItem(it.opId);
           setCount(count - 1);
-          const w = waiting.get(it.opId);
           waiting.delete(it.opId);
           store.undo(it.undo);
           w?.rollback?.(store);
@@ -166,7 +204,7 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
       const opId = newOrderedId();
       const undo = w.optimistic ? store.record(w.optimistic) : [];
       const it: Item = { opId, kind: w.kind, url: w.url, method: w.method, body: w.body ?? {}, files: w.files ?? [], uploads: (w.files ?? []).map(() => null), ...(w.uploadsAs && { uploadsAs: w.uploadsAs }), ...(w.next && { next: w.next }), undo };
-      const p = new Promise((resolve, reject) => waiting.set(opId, { resolve, reject, rollback: w.rollback }));
+      const p = new Promise((resolve, reject) => waiting.set(opId, { resolve, reject, rollback: w.rollback, zachowaj: w.zachowaj }));
       const saved = set(key(opId), it);
       saves.add(saved);
       setCount(count + 1);
@@ -174,6 +212,22 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
       return p;
     },
     pending: () => count,
+    /** Lista „Nie wysłano” (ta sama tablica do następnej zmiany). */
+    odrzucone: () => bad,
+    /** Jeszcze raz ten sam zapis; pliki wysyłane od nowa (niewykorzystane serwer mógł już usunąć). */
+    async ponow(opId: string): Promise<unknown> {
+      const it = bad.find((b) => b.opId === opId);
+      if (!it?.url) return;
+      const { error: _e, at: _a, ...rest } = it;
+      const p = new Promise((resolve, reject) => waiting.set(opId, { resolve, reject, zachowaj: () => true }));
+      await set(key(opId), { ...rest, uploads: rest.files.map(() => null), undo: [] } satisfies Item); // najpierw do kolejki, potem z listy
+      await o.odrzuc(opId);
+      setCount(count + 1);
+      o.kick();
+      return p;
+    },
+    /** Usuwa z listy „Nie wysłano”. */
+    async odrzuc(opId: string): Promise<void> { await del(BAD + opId); await readBadList(); },
     /** Wczytuje stan kolejki z IndexedDB i zaczyna wysyłać; promise = licznik wczytany. */
     start(): Promise<void> {
       stopped = false;
@@ -203,10 +257,11 @@ export function createOutbox({ store = defaultStore, backoff = defaultBackoff } 
     /** Wylogowanie / inny użytkownik: kolejka kasowana świadomie. */
     async clear() {
       await Promise.all(saves);
-      const ks = ((await keys()) as IDBValidKey[]).filter((k) => typeof k === 'string' && (k.startsWith(PREFIX) || k.startsWith(UP)));
+      const ks = ((await keys()) as IDBValidKey[]).filter((k) => typeof k === 'string' && [PREFIX, UP, BAD].some((p) => k.startsWith(p)));
       await delMany(ks);
       saves = new Set();
       setCount(0);
+      await readBadList();
     },
   };
   return o;

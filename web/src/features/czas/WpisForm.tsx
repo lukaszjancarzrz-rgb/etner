@@ -10,7 +10,7 @@ import { Field, Input } from '../../core/ui/input.js';
 import { Select } from '../../core/ui/select.js';
 import { Dialog, Sheet } from '../../core/ui/sheet.js';
 import { toast } from '../../core/ui/toast.js';
-import { hhmm, doSprawdzenia } from './model.js';
+import { hhmm, doSprawdzenia, kolizja } from './model.js';
 import { useWybor } from './ui.js';
 import { dodaj, popraw, usun } from './zapis.js';
 
@@ -19,7 +19,7 @@ const blad = (t: string) => (e: Error) => toast(t, { body: e.message, tone: 'err
 /** Dodanie wpisu ręcznego albo poprawa wpisu (pracownik: własne z okna edycji; admin: dowolne, usuwanie, „Zatwierdź”). */
 export function WpisForm({ entry, personId, admin, onClose }: { entry?: Rec; personId?: string; admin: boolean; onClose: () => void }) {
   const me = useMe();
-  const people = useEntities('schedule_people');
+  const people = useEntities('schedule_people'), wpisy = useEntities('time_entries');
   const dzis = today();
   const [jobId, setJobId] = useState<string>(entry ? entry.jobId ?? 'none' : 'none');
   const [dzien, setDzien] = useState(entry?.dzien ?? dzis);
@@ -30,11 +30,20 @@ export function WpisForm({ entry, personId, admin, onClose }: { entry?: Rec; per
   const [sure, setSure] = useState(false);
   const trwa = !!entry && !entry.do;
   const opcje = [{ value: 'none', label: 'Bez zlecenia' }, ...useWybor(entry?.jobId)];
-  const odIso = od && dzien ? chwilaPl(dzien, od) : '';
-  const doIso = doo && dzien ? (chwilaPl(dzien, doo) > odIso ? chwilaPl(dzien, doo) : chwilaPl(addDays(dzien, 1), doo)) : ''; // koniec przed startem = następny dzień (praca przez północ)
+  // niezmieniona godzina zostaje co do sekundy (sam zapis GG:MM cofnąłby start na poprzedni wpis)
+  const tenDzien = !!entry && dzien === entry.dzien;
+  const odIso: string = !od || !dzien ? '' : tenDzien && od === hhmm(entry.od) ? entry.od : chwilaPl(dzien, od);
+  const doIso: string = tenDzien && entry.do && doo === hhmm(entry.do) ? entry.do : doo && dzien ? (chwilaPl(dzien, doo) > odIso ? chwilaPl(dzien, doo) : chwilaPl(addDays(dzien, 1), doo)) : ''; // koniec przed startem = następny dzień (praca przez północ)
   const min = odIso && doIso ? minutyMiedzy(odIso, doIso) : 0;
   const err = !dzien || !od || (!trwa && !doo) ? 'Wpisz dzień i obie godziny.' : !trwa && min <= 0 ? 'Godzina zakończenia musi być późniejsza niż rozpoczęcia.'
-    : min > MAX_WPIS_H * 60 ? `Wpis może mieć najwyżej ${MAX_WPIS_H} h.` : !admin && (dzien > dzis || dzien < oknoEdycjiOd(dzis)) ? 'Poprawiać możesz wpisy z tego i poprzedniego tygodnia.' : admin && !entry && !osoba ? 'Wybierz osobę.' : '';
+    : min > MAX_WPIS_H * 60 ? `Wpis może mieć najwyżej ${MAX_WPIS_H} h.` : !admin && (dzien > dzis || dzien < oknoEdycjiOd(dzis)) ? 'Poprawiać możesz wpisy z tego i poprzedniego tygodnia.' : admin && !entry && !osoba ? 'Wybierz osobę.' : godziny();
+  // te same reguły co na serwerze: po „Zapisz” okno się zamyka, więc odrzucone godziny przepadłyby
+  function godziny(): string {
+    const teraz = new Date(), koniec = trwa ? teraz.toISOString() : doIso;
+    if (Date.parse(trwa ? odIso : doIso) > teraz.getTime() + 5 * 60_000) return trwa ? 'Godzina rozpoczęcia jest w przyszłości.' : 'Godzina zakończenia jest w przyszłości.';
+    const k = kolizja(wpisy, entry?.personId ?? (osoba || personId || ''), odIso, koniec, teraz, entry?.id);
+    return k ? `Te godziny nakładają się na wpis ${hhmm(k.od)}–${k.do ? hhmm(k.do) : 'trwa'}.` : '';
+  }
   const job = jobId === 'none' ? null : jobId;
 
   const zapisz = () => {

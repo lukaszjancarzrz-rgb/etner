@@ -1,13 +1,12 @@
 import { ArrowDown, ArrowUp, Bell, BookOpen, Buildings, Bug, Clock, Copy, Desktop, Database, Key, Moon, Plus, Sun, Trash, UserCircle } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { DICT_GRUPY, DICT_RODZAJE, firmaSchema, newId, type Firma as FirmaT } from '@etner/shared';
+import { DICT_GRUPY, DICT_RODZAJE, firmaSchema, newId, RODZAJ_KODU_LABEL, RODZAJE_KODU, rodzajZNazwy, STALE_WARTOSCI, type DictRodzaj, type Firma as FirmaT } from '@etner/shared';
 import { disablePush, enablePush, pushState, testPush, type PushState } from '../../core/push.js';
 import { ApiError, api } from '../../core/api.js';
 import { fmtWhen, useIsAdmin, useMe } from '../../core/data.js';
 import { store, useEntities, useEntity, type Rec } from '../../core/store.js';
 import { setTheme, useTheme, type Theme } from '../../core/theme.js';
 import { Button } from '../../core/ui/button.js';
-import { Checkbox } from '../../core/ui/checkbox.js';
 import { Segmented } from '../../core/ui/bits.js';
 import { cn } from '../../core/ui/cn.js';
 import { Field, Input } from '../../core/ui/input.js';
@@ -221,13 +220,13 @@ function Backups() {
   useEffect(() => { api<K>('/api/settings/kopie').then(setK, (e) => setErr(msg(e))); }, []);
   const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} GB` : b >= 1e6 ? `${Math.round(b / 1e6).toLocaleString('pl-PL')} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
   const d = k?.dysk, zajete = d ? d.calyB - d.wolneB : 0, proc = d && d.calyB ? Math.round((zajete / d.calyB) * 100) : 0;
-  const row = (label: string, at: string | null | undefined, hint: string) => {
+  const row = (label: string, at: string | null | undefined, hint: string, brak = 'jeszcze żadnej – sprawdź log błędów') => {
     const old = !!at && Date.now() - Date.parse(at) > 2 * DAY_MS;
     return (
       <div className="grid gap-0.5 border-t border-line pt-3 first:border-0 first:pt-0">
         <dt className="font-semibold">{label}</dt>
-        <dd className={cn('text-sm', !at ? 'text-ink-2' : old ? 'font-semibold text-danger' : 'text-ok')}>
-          {k === null ? 'Sprawdzanie…' : at ? `${fmtWhen(at)}${old ? ' – ponad 2 dni temu, sprawdź log błędów' : ''}` : 'nie skonfigurowano'}
+        <dd className={cn('text-sm', k === null ? 'text-ink-2' : !at || old ? 'font-semibold text-danger' : 'text-ok')}>
+          {k === null ? 'Sprawdzanie…' : at ? `${fmtWhen(at)}${old ? ' – ponad 2 dni temu, sprawdź log błędów' : ''}` : brak}
         </dd>
         <dd className="text-xs text-ink-2">{hint}</dd>
       </div>
@@ -238,7 +237,7 @@ function Backups() {
       {err ? <p className="text-sm text-danger">{err}</p> : (
         <dl className="grid gap-3">
           {row('Pełna kopia bazy', k?.baza?.at, `Codziennie o 3:45 do magazynu R2 (kopie z 30 dni i z 1. dnia każdego miesiąca przez rok)${k?.baza?.rozmiar ? `, ostatnia ${mb(k.baza.rozmiar)}` : ''}.`)}
-          {row('Kopia zdjęć', k?.zdjecia, 'Codziennie o 3:00, nowe pliki do zapasowego magazynu.')}
+          {row('Kopia zdjęć', k?.zdjecia, 'Codziennie o 3:00, nowe pliki do zapasowego magazynu.', 'nie robi się – w Render brakuje R2_BACKUP_BUCKET (drugi magazyn na zdjęcia)')}
           {d && (
             <div className="grid gap-1 border-t border-line pt-3">
               <dt className="font-semibold">Miejsce na dysku</dt>
@@ -306,8 +305,9 @@ const DICT_LABEL: Record<string, string> = {
 // Wartości, na których polega aplikacja (pozycja albo nazwa).
 const DICT_HINT: Record<string, string> = {
   status_leada: '4. wartość oznacza lead przyjęty („Zrób zlecenie” → Przyjęta).',
-  status_zadania: '„Zrobione” zamyka zadanie; pierwsza wartość to status nowego zadania.',
-  status_zakupu: 'Dokładnie dwie wartości: pierwsza = do kupienia, druga = kupione.',
+  status_zadania: '„Zrobione” zamyka zadanie, więc tej nazwy nie można zmienić; pierwsza wartość to status nowego zadania.',
+  status_zakupu: 'Dokładnie dwie wartości: pierwsza = do kupienia, druga = „Kupione” (tej nazwy nie można zmienić).',
+  kod_nieobecnosci: 'Przy każdym kodzie wybierz, jak liczą go Płace. Nazwę możesz zmieniać dowolnie – rozliczenia się nie zmienią.',
   ekipa: '„mieszane” to zlecenie dla kilku ekip.',
   dzien_wolny: 'Dodatkowe dni wolne poza świętami, np. 2026-12-24.',
   kategoria: 'Cykl serwisu: ile miesięcy do następnego serwisu w nowej teczce kategorii (puste = bez cyklu).',
@@ -324,7 +324,7 @@ function Dictionaries() {
   const dict = useEntities('dict');
   const [rodzaj, setRodzaj] = useState<string>('kategoria');
   const saved = useMemo(() => dict.filter((d) => d.rodzaj === rodzaj).sort((a, b) => a.kolejnosc - b.kolejnosc)
-    .map((d): Item => ({ key: d.id, id: d.id, wartosc: d.wartosc, grupa: d.grupa ?? null, kolor: d.kolor ?? null, platne: d.platne ?? null, kategoria: d.kategoria ?? null, cyklMies: d.cyklMies ?? null })), [dict, rodzaj]);
+    .map((d): Item => ({ key: d.id, id: d.id, wartosc: d.wartosc, grupa: d.grupa ?? null, kolor: d.kolor ?? null, platne: d.platne ?? null, kategoria: d.kategoria ?? (rodzaj === 'kod_nieobecnosci' ? rodzajZNazwy(d.wartosc) : null), cyklMies: d.cyklMies ?? null })), [dict, rodzaj]);
   const [items, setItems] = useState<Item[] | null>(null); // null = bez zmian (pokazujemy zapisane)
   const [nowa, setNowa] = useState('');
   const [err, setErr] = useState('');
@@ -342,13 +342,17 @@ function Dictionaries() {
   const moveShown = (k: number, d: -1 | 1) => { const a = shown[k]!.i, b = shown[k + d]!.i; const next = [...list]; [next[a], next[b]] = [next[b]!, next[a]!]; edit(next); };
   const edit = (next: Item[]) => { setItems(next); setErr(''); };
   const patch = (i: number, p: Partial<Item>) => edit(list.map((x, k) => (k === i ? { ...x, ...p } : x)));
+  /** „Zrobione” / „Kupione” – serwer odrzuca zmianę nazwy i usunięcie. */
+  const stala = (x: Item) => !!x.id && saved.find((d) => d.id === x.id)?.wartosc === STALE_WARTOSCI[rodzaj as DictRodzaj];
   const switchTo = (r: string) => { setRodzaj(r); setItems(null); setErr(''); setNowa(''); setSwap(null); };
 
   function add(e: FormEvent) {
     e.preventDefault();
     const w = nowa.trim();
     if (!w) return;
-    const kategoria = czyn ? katNow : null;
+    // rozpoznany z nazwy; nierozpoznany trzeba wybrać (inaczej np. „Chorobowe” liczyłoby się po cichu jako dzień pracy)
+    const zNazwy = rodzaj === 'kod_nieobecnosci' ? rodzajZNazwy(w) : 'praca';
+    const kategoria = czyn ? katNow : zNazwy === 'praca' ? null : zNazwy;
     if (czyn && !kategoria) return;
     if (list.some((x) => dictKey(rodzaj, x) === dictKey(rodzaj, { wartosc: w, kategoria }))) return setErr('Taka wartość już jest');
     edit([...list, { key: `n${Date.now()}`, wartosc: w, grupa: WITH_GRUPA.has(rodzaj) ? 'aktualne' : null, kolor: WITH_KOLOR.has(rodzaj) ? '#8896a5' : null, platne: rodzaj === 'kod_nieobecnosci' ? true : null, kategoria, cyklMies: null }]);
@@ -358,6 +362,8 @@ function Dictionaries() {
     const vals = list.map((x) => x.wartosc.trim());
     if (vals.some((v) => !v)) return setErr('Wartość nie może być pusta');
     if (new Set(list.map((x, i) => dictKey(rodzaj, { ...x, wartosc: vals[i]! }))).size !== vals.length) return setErr('Wartości w słowniku muszą być różne');
+    const bez = rodzaj === 'kod_nieobecnosci' && list.find((x) => !x.kategoria);
+    if (bez) return setErr(`Wybierz, jak Płace mają liczyć kod „${bez.wartosc}”`);
     setBusy(true);
     try {
       const rows = await api<Rec[]>(`/api/dict/${rodzaj}`, { method: 'PUT', json: { opId: newId(), zamien, items: list.map((x, i) => ({ id: x.id, wartosc: vals[i], grupa: x.grupa, kolor: x.kolor, platne: x.platne, kategoria: x.kategoria, cyklMies: x.cyklMies })) } });
@@ -390,10 +396,10 @@ function Dictionaries() {
                 <input type="color" aria-label={`Kolor: ${x.wartosc}`} value={x.kolor ?? '#8896a5'} onChange={(e) => patch(i, { kolor: e.target.value })}
                   className="h-10 w-9 min-[560px]:w-10 cursor-pointer rounded-[4px] border border-line bg-card p-1" />
               )}
-              <Input aria-label={`Wartość ${i + 1}`} value={x.wartosc} onChange={(e) => patch(i, { wartosc: e.target.value })} className={cn('h-11', !WITH_KOLOR.has(rodzaj) && 'col-span-2')} />
+              <Input aria-label={`Wartość ${i + 1}`} value={x.wartosc} onChange={(e) => patch(i, { wartosc: e.target.value })} disabled={stala(x)} className={cn('h-11', !WITH_KOLOR.has(rodzaj) && 'col-span-2')} />
               <Button variant="ghost" size="iconTight" aria-label={`W górę: ${x.wartosc}`} disabled={k === 0} onClick={() => moveShown(k, -1)}><ArrowUp className="h-5 w-5" /></Button>
               <Button variant="ghost" size="iconTight" aria-label={`W dół: ${x.wartosc}`} disabled={k === shown.length - 1} onClick={() => moveShown(k, 1)}><ArrowDown className="h-5 w-5" /></Button>
-              <Button variant="ghost" size="iconTight" aria-label={`Usuń: ${x.wartosc}`} onClick={() => edit(list.filter((_, k) => k !== i))} className="ml-3.5 text-danger"><Trash className="h-5 w-5" /></Button>
+              <Button variant="ghost" size="iconTight" aria-label={`Usuń: ${x.wartosc}`} disabled={stala(x)} onClick={() => edit(list.filter((_, k) => k !== i))} className="ml-3.5 text-danger"><Trash className="h-5 w-5" /></Button>
             </div>
             {rodzaj === 'kategoria' && (
               <label className="flex min-h-10 items-center gap-2 pl-1 text-sm font-semibold">
@@ -408,9 +414,7 @@ function Dictionaries() {
                   <div className="w-48"><Select aria-label={`Grupa: ${x.wartosc}`} value={x.grupa ?? 'aktualne'} onValueChange={(grupa) => patch(i, { grupa })} options={DICT_GRUPY.map((g) => ({ value: g, label: GRUPA_LABEL[g] ?? g }))} className="h-10 text-sm" /></div>
                 )}
                 {rodzaj === 'kod_nieobecnosci' && (
-                  <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold">
-                    <Checkbox checked={!!x.platne} onCheckedChange={(v) => patch(i, { platne: v === true })} aria-label={`Płatne: ${x.wartosc}`} />Płatne
-                  </label>
+                  <div className="w-64"><Select aria-label={`W Płacach: ${x.wartosc}`} value={x.kategoria ?? undefined} onValueChange={(kategoria) => patch(i, { kategoria })} placeholder="Jak liczyć w Płacach?" options={RODZAJE_KODU.map((r) => ({ value: r, label: RODZAJ_KODU_LABEL[r] }))} className="h-10 text-sm" /></div>
                 )}
               </div>
             )}

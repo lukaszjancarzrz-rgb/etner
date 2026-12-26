@@ -7,7 +7,7 @@ import { Checkbox } from '../../core/ui/checkbox.js';
 import { cn } from '../../core/ui/cn.js';
 import { toast } from '../../core/ui/toast.js';
 import { Card } from './card.js';
-import { reviewList, reviewWhere } from './przeniesienie.js';
+import { reviewList, reviewWhere } from './doPrzejrzenia.js';
 
 const PAGE = 50;
 

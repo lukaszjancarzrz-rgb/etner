@@ -26,8 +26,8 @@ export function App() {
   useEffect(() => {
     // odrzucony zapis, którego formularz już nie istnieje (np. po restarcie)
     const f = (e: Event) => {
-      const d = (e as CustomEvent<{ kind: string; message: string }>).detail;
-      toast('Zapis nie został przyjęty', { body: d.message, tone: 'error' });
+      const d = (e as CustomEvent<{ kind: string; message: string; title?: string }>).detail;
+      toast(d.title ?? 'Zapis nie został przyjęty', { body: d.message, tone: 'error' });
     };
     bus.addEventListener('outbox-failed', f);
     return () => bus.removeEventListener('outbox-failed', f);

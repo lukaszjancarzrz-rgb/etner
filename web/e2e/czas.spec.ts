@@ -65,3 +65,24 @@ test('czasomierz: pracownik Start/Stop, wpis w „Moje godziny”, admin widzi g
   expect(await a.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('td,th')?.tagName, [box.x + 5, box.y + box.height / 2])).toBe('TD');
   await ctx.close();
 });
+
+test('wpis ręczny: nakładające się godziny widać w formularzu przed zapisem', async ({ page }, info) => {
+  await login(page, 'Bartek Gawlik', 'Gdzie jedziesz');
+  await page.goto('/#czas');
+  const d = new Date(Date.now() - (info.project.name.startsWith('iPhone') ? 1 : 2) * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+  const okno = page.getByRole('dialog', { name: 'Dodaj wpis ręcznie' });
+  const wpisz = async (od: string, doo: string) => {
+    await page.getByRole('button', { name: 'Dodaj wpis ręcznie' }).click();
+    await okno.getByLabel('Dzień').fill(d);
+    await okno.getByLabel('Start').fill(od);
+    await okno.getByLabel('Stop').fill(doo);
+  };
+  await wpisz('04:00', '05:00');
+  await okno.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(okno).toBeHidden();
+  await wpisz('04:30', '05:30');
+  await expect(okno.getByRole('alert')).toHaveText('Te godziny nakładają się na wpis 04:00–05:00.');
+  await expect(okno.getByRole('button', { name: 'Zapisz' })).toBeDisabled();
+  await okno.getByLabel('Start').fill('05:00');
+  await expect(okno.getByRole('button', { name: 'Zapisz' })).toBeEnabled();
+});

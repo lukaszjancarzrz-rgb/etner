@@ -9,6 +9,10 @@ export const useOnline = () =>
 export const useQueued = () =>
   useSyncExternalStore((f) => { bus.addEventListener('outbox', f); return () => bus.removeEventListener('outbox', f); }, () => outbox.pending());
 
+/** Zapisy odrzucone przez serwer, zachowane w telefonie. */
+export const useOdrzucone = () =>
+  useSyncExternalStore((f) => { bus.addEventListener('outbox-odrzucone', f); return () => bus.removeEventListener('outbox-odrzucone', f); }, () => outbox.odrzucone());
+
 /** Postęp wysyłania zdjęć bieżącego zapisu (null = nic nie idzie). */
 export const useUploadProgress = () =>
   useSyncExternalStore((f) => { bus.addEventListener('outbox-upload', f); return () => bus.removeEventListener('outbox-upload', f); }, uploadProgress);

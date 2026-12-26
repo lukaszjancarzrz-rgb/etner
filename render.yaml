@@ -2,7 +2,7 @@
 # etner – produkcja z prawdziwymi danymi (gałąź produkcja). Wersja demo usunięta 2026-10-30 (właściciel: niepotrzebna, zjadała minuty budowania).
 # Sekrety (sync: false) wkleja właściciel w panelu Render; w tym pliku nie ma żadnych kluczy ani haseł.
 services:
-  # Produkcja: instancja 0,5 CPU / 512 MB (dawniej „Starter”, ok. 7 USD/mies.) + dysk 1 GB na bazę. Wdraża się po każdym pushu na gałąź produkcja (robi to Claude na polecenie właściciela).
+  # Produkcja: instancja 0,5 CPU / 512 MB (dawniej „Starter”, ok. 7 USD/mies.) + dysk 1 GB na bazę. Wdraża się po pushu na gałąź produkcja (robi to Claude), gdy przejdą testy.
   # Polecenia budowania i startu (oraz cały ten plik) Render bierze z gałęzi Blueprintu (modul-1), kod aplikacji z gałęzi produkcja.
   # Usługa z dyskiem nie ma wdrożeń bez przerwy: przy nowej wersji aplikacja jest niedostępna przez około minutę.
   - type: web
@@ -16,7 +16,8 @@ services:
       ignoredPaths:
         - docs/**
         - "**/*.md"
-    autoDeployTrigger: commit
+    # Wdrożenie dopiero, gdy wszystkie testy CI (GitHub Actions) tej wersji przejdą. Pilnie, z pominięciem testów: Render → Manual Deploy.
+    autoDeployTrigger: checksPass
     # Litestream (ciągła kopia bazy do R2) jako jeden plik wykonywalny w bin/ – runtime node go nie ma; suma SHA-256 przypięta.
     buildCommand: >-
       corepack enable && pnpm install --frozen-lockfile && pnpm build && mkdir -p bin &&

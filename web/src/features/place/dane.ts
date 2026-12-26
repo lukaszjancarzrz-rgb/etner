@@ -25,13 +25,13 @@ export function useParametry(): Record<string, Parametry> | undefined {
 export function useDane(): Dane {
   const people = useEntities('schedule_people'), osoby = useEntities('payroll_people'), stawki = useEntities('payroll_rates'), miesiace = useEntities('payroll_months');
   const wpisy = useEntities('payroll_entries'), entries = useEntities('schedule_entries'), czas = useEntities('time_entries');
-  const wolne = useDict('dzien_wolny'), parametry = useParametry() ?? {};
+  const wolne = useDict('dzien_wolny'), kody = useDict('kod_nieobecnosci'), parametry = useParametry() ?? {};
   // osoby usunięte z harmonogramu nie przychodzą w synchronizacji – ich imiona osobno (odświeżane po zmianie listy osób)
   const [byli, setByli] = useState<Rec[]>([]);
   useEffect(() => { api<Rec[]>('/api/payroll/byli').then((r) => setByli(r.map((b) => ({ ...b, nazwa: `${b.nazwa} (usunięty)`, deletedAt: 'byly' }))), () => {}); }, [people]);
   const wszyscy = useMemo(() => [...people, ...byli.filter((b) => !people.some((p) => p.id === b.id))], [people, byli]);
-  return useMemo(() => ({ people: wszyscy, osoby, stawki, miesiace, wpisy, entries, czas, parametry, dzis: today(), dniWolne: wolne.map((d) => d.wartosc as string) }),
-    [wszyscy, osoby, stawki, miesiace, wpisy, entries, czas, parametry, wolne]);
+  return useMemo(() => ({ people: wszyscy, osoby, stawki, miesiace, wpisy, entries, czas, parametry, dzis: today(), dniWolne: wolne.map((d) => d.wartosc as string), kody }),
+    [wszyscy, osoby, stawki, miesiace, wpisy, entries, czas, parametry, wolne, kody]);
 }
 
 /** Koszt 1 dnia osoby (gr) do robocizny zleceń – pełny koszt firmy z Płac (decyzja D4). */

@@ -1,4 +1,4 @@
-import { fmtZl, isWorkday, nextWorkday, parametryMiesiaca, type Forma, type Parametry } from '@etner/shared';
+import { fmtZl, isWorkday, nextWorkday, parametryMiesiaca, rodzajZNazwy, type Forma, type Parametry, type RodzajKodu } from '@etner/shared';
 import type { Rec } from '../../core/store.js';
 
 /** Płace: liczenie jak w arkuszu (Rozliczenie miesiąca, Statystyki urlopów, Podsumowanie płac). Kwoty w groszach. */
@@ -19,6 +19,7 @@ export interface Dane {
   parametry: Record<string, Parametry>;
   dzis: string; // RRRR-MM-DD
   dniWolne: string[]; // dodatkowe dni wolne firmy
+  kody?: Rec[]; // słownik kod_nieobecnosci (rodzaj w `kategoria`)
 }
 
 // ---------- kalkulator umowy (Parametry, wiersze 24–31) ----------
@@ -41,23 +42,14 @@ export function kalkulatorUmowy(bruttoGr: number, forma: Forma, kupGr: number | 
 }
 
 // ---------- harmonogram: nieobecności i dni pracy ----------
-export type Nieobecnosc = 'wypoczynkowy' | 'naZadanie' | 'L4' | 'okolicznosciowy' | 'bezplatny';
+export type Nieobecnosc = Exclude<RodzajKodu, 'wolne' | 'praca'>;
 
-/** Rodzaj nieobecności z kodu (albo tekstu) wpisu – jak COUNTIFS w arkuszu „Statystyki urlopów”. */
-export function rodzajNieobecnosci(kod: string | null | undefined): Nieobecnosc | null {
-  const k = String(kod ?? '').trim().toLowerCase();
-  if (k.startsWith('urlop b') || k.startsWith('bezpł') || k === 'x') return 'bezplatny';
-  if (k.startsWith('urlop o') || k.startsWith('okol')) return 'okolicznosciowy';
-  if (k.startsWith('urlop n') || k.startsWith('na ż') || k === 'uż') return 'naZadanie';
-  if (k.startsWith('urlop')) return 'wypoczynkowy';
-  if (k.startsWith('l4')) return 'L4';
-  return null;
+/** Jak liczyć wpis harmonogramu: rodzaj zapisany przy kodzie w słowniku; kod bez rodzaju i wpisany tekst – z nazwy (jak w arkuszu). */
+export function rodzajWpisu(kody: Rec[] | undefined): (e: Rec) => RodzajKodu {
+  const m = new Map((kody ?? []).filter((k) => k.kategoria).map((k) => [k.wartosc as string, k.kategoria as RodzajKodu]));
+  return (e) => (e.rodzaj === 'kod' ? m.get(e.kod as string) ?? rodzajZNazwy(e.kod as string) : e.rodzaj === 'tekst' ? rodzajZNazwy(e.tekst as string) : 'praca');
 }
-const kodWpisu = (e: Rec) => (e.rodzaj === 'kod' ? e.kod : e.rodzaj === 'tekst' ? e.tekst : null) as string | null;
 const waga = (e: Rec) => (e.polDnia ? 0.5 : 1);
-
-/** Dzień pracy w harmonogramie: wpis, który nie jest nieobecnością ani „wolne” (także soboty). */
-export const czyDzienPracy = (e: Rec): boolean => !rodzajNieobecnosci(kodWpisu(e)) && String(kodWpisu(e) ?? '').trim().toLowerCase() !== 'wolne';
 
 /** Dni robocze miesiąca (bez weekendów i świąt). */
 export const dniRobocze = (m: string, dniWolne: string[]): number => dniMiesiaca(m).filter((d) => isWorkday(d, dniWolne) === 1).length;
@@ -85,6 +77,7 @@ export function przygotuj(d: Dane) {
   const stawki = d.stawki.filter(live);
   const wpisy = d.wpisy.filter(live);
   const entries = d.entries.filter(live);
+  const rodzaj = rodzajWpisu(d.kody);
   const urlopy = new Map<string, Map<string, UrlopOsoby>>();
   const nazwa = (personId: string) => (kolej.get(personId)?.nazwa as string | undefined) ?? '?';
 
@@ -112,9 +105,9 @@ export function przygotuj(d: Dane) {
     for (const e of entries) {
       if (!String(e.dzien).startsWith(rok)) continue;
       const i = Number(String(e.dzien).slice(5, 7)) - 1;
-      const n = rodzajNieobecnosci(kodWpisu(e));
-      if (n) { if (isWorkday(e.dzien as string, d.dniWolne) === 1) wiersz(e.personId as string).mies[i]![n] += waga(e); }
-      else if (czyDzienPracy(e)) wiersz(e.personId as string).dniPracy[i]! += waga(e);
+      const n = rodzaj(e);
+      if (n === 'praca') wiersz(e.personId as string).dniPracy[i]! += waga(e); // także soboty
+      else if (n !== 'wolne' && isWorkday(e.dzien as string, d.dniWolne) === 1) wiersz(e.personId as string).mies[i]![n] += waga(e);
     }
     const p = parametryMiesiaca(d.parametry, rok);
     for (const u of out.values()) {
@@ -149,19 +142,19 @@ export function przygotuj(d: Dane) {
     const out = new Map<string, TerminUrlopu[]>();
     const dni = entries.filter((e) => String(e.dzien).startsWith(rok) && isWorkday(e.dzien as string, d.dniWolne) === 1).sort((a, b) => String(a.dzien).localeCompare(String(b.dzien)));
     for (const e of dni) {
-      const rodzaj = rodzajNieobecnosci(kodWpisu(e));
-      if (!rodzaj || rodzaj === 'L4') continue;
+      const r = rodzaj(e);
+      if (r === 'praca' || r === 'wolne' || r === 'L4') continue;
       const dzien = e.dzien as string, plan = dzien > d.dzis;
       const terminy = out.get(e.personId as string) ?? [];
       out.set(e.personId as string, terminy);
       const t = terminy.at(-1);
-      if (t && t.rodzaj === rodzaj && t.plan === plan && (t.do === dzien || nextWorkday(t.do, d.dniWolne) === dzien)) { t.do = dzien; t.dni += waga(e); }
-      else terminy.push({ od: dzien, do: dzien, dni: waga(e), rodzaj, plan });
+      if (t && t.rodzaj === r && t.plan === plan && (t.do === dzien || nextWorkday(t.do, d.dniWolne) === dzien)) { t.do = dzien; t.dni += waga(e); }
+      else terminy.push({ od: dzien, do: dzien, dni: waga(e), rodzaj: r, plan });
     }
     return out;
   }
 
-  return { lista, osoby, mies, wpisy, entries, stawka, urlopyRoku, terminyUrlopow, kosztUmowy, nazwa };
+  return { lista, osoby, mies, wpisy, entries, rodzaj, stawka, urlopyRoku, terminyUrlopow, kosztUmowy, nazwa };
 }
 export type Przygotowane = ReturnType<typeof przygotuj>;
 
@@ -258,7 +251,7 @@ function kosztJednostki(d: Dane, stawkaOsobodniaGr: number, P: Przygotowane, god
     const p = parametryMiesiaca(d.parametry, m);
     const urlop12 = r ? Number(P.osoby.get(personId)?.urlopDni ?? 0) * p.godzUrlop * r.stawka / 12 : 0;
     const minT = czasMin.get(k) ?? 0;
-    const dniBez = minT ? P.entries.filter((e) => e.personId === personId && String(e.dzien).startsWith(m) && czyDzienPracy(e) && !dniCzasu.has(`${personId}|${e.dzien}`)).reduce((s, e) => s + waga(e), 0) : r?.dniPracy ?? 0;
+    const dniBez = minT ? P.entries.filter((e) => e.personId === personId && String(e.dzien).startsWith(m) && P.rodzaj(e) === 'praca' && !dniCzasu.has(`${personId}|${e.dzien}`)).reduce((s, e) => s + waga(e), 0) : r?.dniPracy ?? 0;
     const godzinPracy = minT / 60 + dniBez * p.godzDnia;
     let naGodzine: number, opis: string;
     const mm = `${m.slice(5)}.${m.slice(0, 4)}`;

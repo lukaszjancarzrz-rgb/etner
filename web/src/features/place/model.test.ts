@@ -1,6 +1,6 @@
-import { PARAMETRY_2026 } from '@etner/shared';
+import { PARAMETRY_2026, rodzajZNazwy } from '@etner/shared';
 import { describe, expect, it } from 'vitest';
-import { czyDzienPracy, dniRobocze, kalkulatorUmowy, kosztDnia, kosztGodziny, minutyCzasu, kosztyPracownikowMiesiecy, podsumowanieRoku, przygotuj, robociznaZlecenia, rodzajNieobecnosci, rozliczenieMiesiaca, type Dane } from './model.js';
+import { dniRobocze, kalkulatorUmowy, kosztDnia, kosztGodziny, minutyCzasu, kosztyPracownikowMiesiecy, podsumowanieRoku, przygotuj, robociznaZlecenia, rodzajWpisu, rozliczenieMiesiaca, type Dane } from './model.js';
 import { okres } from './fmt.js';
 
 const p = PARAMETRY_2026;
@@ -35,11 +35,18 @@ describe('kalkulatorUmowy', () => {
 
 describe('nieobecności i dni pracy', () => {
   it('rozpoznaje kody jak arkusz', () => {
-    expect(['urlop', 'Urlop wypoczynkowy', 'na żądanie', 'urlop na żądanie', 'UŻ', 'L4', 'okolicznościowy', 'urlop okolicznościowy', 'bezpłatny', 'urlop bezpłatny', 'x', 'wolne', 'szkolenie'].map(rodzajNieobecnosci))
-      .toEqual(['wypoczynkowy', 'wypoczynkowy', 'naZadanie', 'naZadanie', 'naZadanie', 'L4', 'okolicznosciowy', 'okolicznosciowy', 'bezplatny', 'bezplatny', 'bezplatny', null, null]);
-    expect(czyDzienPracy({ id: '1', rodzaj: 'zlecenie', jobId: 'j' })).toBe(true);
-    expect(czyDzienPracy({ id: '1', rodzaj: 'kod', kod: 'wolne' })).toBe(false);
-    expect(czyDzienPracy({ id: '1', rodzaj: 'kod', kod: 'L4' })).toBe(false);
+    expect(['urlop', 'Urlop wypoczynkowy', 'na żądanie', 'urlop na żądanie', 'UŻ', 'L4', 'okolicznościowy', 'urlop okolicznościowy', 'bezpłatny', 'urlop bezpłatny', 'x', 'wolne', 'szkolenie'].map(rodzajZNazwy))
+      .toEqual(['wypoczynkowy', 'wypoczynkowy', 'naZadanie', 'naZadanie', 'naZadanie', 'L4', 'okolicznosciowy', 'okolicznosciowy', 'bezplatny', 'bezplatny', 'bezplatny', 'wolne', 'praca']);
+    expect(rodzajWpisu([])({ id: '1', rodzaj: 'zlecenie', jobId: 'j' })).toBe('praca');
+  });
+  it('rodzaj zapisany przy kodzie wygrywa z nazwą: „Chorobowe” to L4, „Wypoczynkowy” liczy urlop, nie dzień pracy', () => {
+    const wpis = (dzien: string, kod: string) => ({ id: dzien, personId: 'a', dzien, rodzaj: 'kod', kod });
+    const entries = [wpis('2026-04-07', 'Wypoczynkowy'), wpis('2026-04-08', 'Chorobowe'), wpis('2026-04-09', 'szkolenie')];
+    const kody = [{ id: 'k1', wartosc: 'Wypoczynkowy', kategoria: 'wypoczynkowy' }, { id: 'k2', wartosc: 'Chorobowe', kategoria: 'L4' }, { id: 'k3', wartosc: 'szkolenie', kategoria: null }];
+    const bez = rozliczenieMiesiaca(dane({ entries }), '2026-04').wiersze.find((w) => w.personId === 'a')!;
+    expect(bez).toMatchObject({ urlopDni: 0, inneNieobecnosci: 0, dniPracy: 3 }); // same nazwy: nierozpoznane
+    const z = rozliczenieMiesiaca(dane({ entries, kody }), '2026-04').wiersze.find((w) => w.personId === 'a')!;
+    expect(z).toMatchObject({ urlopDni: 1, inneNieobecnosci: 1, dniPracy: 1 });
   });
   it('dni robocze: kwiecień 2026 bez Poniedziałku Wielkanocnego', () => {
     expect(dniRobocze('2026-04', [])).toBe(21);

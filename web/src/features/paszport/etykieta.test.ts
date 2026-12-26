@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { describe, expect, it } from 'vitest';
-import { drawLabel, LABEL_MM, LABEL_PX } from './naklejka.js';
+import { drawLabel, LABEL_MM, LABEL_PX } from './etykieta.js';
 
 /** Płótno w pamięci: zapisuje białe/czarne prostokąty jako piksele (środowisko testów bez canvas). */
 function fakeCanvas() {

@@ -64,7 +64,7 @@ export function Koszty({ q, okres, filtr }: Filtry) {
     if ('error' in k) return setErr(k.error);
     const dzien = today();
     const body = { dzien, miesiac: dzien.slice(0, 7), nrDokumentu: '', kontrahent: '', nip: '', opis: opis.trim(), kategoria, nettoGr: minus ? -k.gr : k.gr, kolumnaKpir: wl ? 0 : 15, doWyniku: true, uwagi: '' };
-    void createVia('costs', { kind: 'koszt', url: '/api/costs', method: 'POST', body }, body).catch(fail('Koszt nie został zapisany'));
+    void createVia('costs', { kind: 'koszt', url: '/api/costs', method: 'POST', body, zachowaj: () => true }, body).catch(fail('Koszt nie został zapisany'));
     setOpis(''); setKwota(''); setErr('');
   }
   const wynik = (c: Rec) => (c.doWyniku ? 'tak' : 'nie');

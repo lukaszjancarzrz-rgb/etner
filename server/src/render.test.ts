@@ -11,7 +11,7 @@ describe('render.yaml', () => {
   it('jeden Blueprint: tylko produkcja (0.5c-512mb, produkcja, dysk 1 GB = DATA_DIR)', () => {
     expect(services.map((s) => s.name)).toEqual(['etner']);
     const [prod] = services as [Svc];
-    expect(prod).toMatchObject({ plan: '0.5c-512mb', branch: 'produkcja', autoDeployTrigger: 'commit', disk: { mountPath: '/var/data', sizeGB: 1 } });
+    expect(prod).toMatchObject({ plan: '0.5c-512mb', branch: 'produkcja', autoDeployTrigger: 'checksPass', disk: { mountPath: '/var/data', sizeGB: 1 } });
     const e = env(prod);
     expect(e.DATA_DIR?.value).toBe(prod.disk!.mountPath);
     expect(e.DEMO).toBeUndefined();

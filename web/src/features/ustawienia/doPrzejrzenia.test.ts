@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewList, reviewWhere } from './przeniesienie.js';
+import { reviewList, reviewWhere } from './doPrzejrzenia.js';
 
 const r = (id: string, o: Record<string, unknown>) => ({ id, arkusz: 'Harmonogram', dzien: null, wiersz: null, osoba: '', przejrzane: false, ...o });
 

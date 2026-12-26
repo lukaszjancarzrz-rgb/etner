@@ -147,3 +147,14 @@ test('lista wraca po zamknięciu karty w to samo miejsce, z wpisanym szukaniem',
   await page.goBack();
   await expect(szukaj).toHaveValue('klima');
 });
+
+test('dwa szybkie przejścia między ekranami na wolnym urządzeniu: zostaje ostatni ekran', async ({ page }) => {
+  await login(page);
+  await page.goto('/#place/godziny');
+  await expect(page.getByLabel('Widok')).toBeVisible(); // ekran wczytany, nie sam nagłówek
+  // oba przejścia, zanim przeglądarka zdąży powiadomić o pierwszym
+  await page.evaluate(() => { location.hash = '#zl'; location.hash = '#place'; });
+  await expect(page).toHaveURL(/#place\/godziny$/);
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/#place\/godziny$/);
+});

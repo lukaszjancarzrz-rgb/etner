@@ -1,4 +1,4 @@
-/** Wspólne zdarzenia aplikacji: 'session-expired', 'outbox' (zmiana kolejki), 'outbox-failed' (detail: {kind, message}), 'synced' (sync.tried). */
+/** Wspólne zdarzenia aplikacji: 'session-expired', 'outbox' (zmiana kolejki), 'outbox-failed' (detail: {kind, message, title?}), 'outbox-odrzucone' (lista „Nie wysłano”), 'synced' (sync.tried). */
 export const bus = new EventTarget();
 export const emit = (type: string, detail?: unknown) => bus.dispatchEvent(new CustomEvent(type, { detail }));
 

@@ -217,3 +217,39 @@ test('dziennik: wiele zdjęć we wpisie – 5 miniatur i „+N”, rozwinięcie 
   await entry.getByRole('button', { name: 'Zwiń zdjęcia' }).press('Enter'); // telefon: przycisk bywa pod dolnym menu
   await expect(entry.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(5);
 });
+
+test('dziennik: wpis odrzucony po wyjściu z karty czeka w „Nie wysłano” z tekstem i zdjęciem; ponowienie go dodaje', async ({ page }, info) => {
+  const tag = `E2E odrzucony ${info.project.name}`;
+  await login(page, 'Tomasz Wrona');
+  await page.goto('/#zl');
+  await page.getByRole('link', { name: /Józef Bukowski/ }).first().click();
+  await expect(page.getByRole('heading', { name: 'Józef Bukowski', level: 2 })).toBeVisible();
+  const card = new URL(page.url()).hash;
+  let pusc = () => {};
+  const wyszedl = new Promise<void>((r) => { pusc = r; });
+  await page.route('**/api/diary', async (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    await wyszedl;
+    await r.fulfill({ status: 404, json: { error: 'Nie znaleziono zlecenia' } });
+  });
+  await page.getByPlaceholder('Co zrobiono, czego brakuje').fill(tag);
+  await page.locator('input[data-gallery]').setInputFiles(photo);
+  await expect(page.getByRole('list', { name: 'Wybrane pliki' }).getByRole('img', { name: 'zdjecie.jpg' })).toBeVisible();
+  await page.getByRole('button', { name: 'Dodaj wpis' }).click();
+  await page.goto('/#zad');
+  await expect(page.getByLabel('Nowe zadanie')).toBeVisible();
+  pusc();
+  await page.getByRole('button', { name: 'Nie wysłano: 1' }).click();
+  const okno = page.getByRole('dialog', { name: 'Nie wysłano' });
+  await expect(okno).toContainText(tag);
+  await expect(okno).toContainText('Nie znaleziono zlecenia');
+  await expect(okno.getByRole('list', { name: 'Pliki' }).getByRole('link')).toHaveCount(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/nie-wyslano-${phone(info) ? 'tel' : 'pc'}.png` });
+  await page.unroute('**/api/diary');
+  await okno.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+  await expect(page.getByText('Wysłano', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Nie wysłano/ })).toHaveCount(0);
+  await page.goto(`/${card}`);
+  const entry = page.locator('li[id^="e-"]', { hasText: tag });
+  await expect(entry.getByRole('button', { name: /Zdjęcie/ })).toHaveCount(1);
+});

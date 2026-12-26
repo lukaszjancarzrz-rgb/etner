@@ -1,4 +1,4 @@
-import { dictPutSchema, dictRodzajSchema } from '@etner/shared';
+import { dictPutSchema, dictRodzajSchema, RODZAJE_KODU, STALE_WARTOSCI, type RodzajKodu } from '@etner/shared';
 import type { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppDeps } from '../../app.js';
@@ -37,6 +37,10 @@ export function routes(app: Hono, { db }: AppDeps): void {
     if (STATUSY.has(rodzaj.data) && !values.length) throw new HTTPException(400, { message: 'Słownik statusów nie może być pusty' });
     // pierwszy = do kupienia, ostatni = kupione
     if (rodzaj.data === 'status_zakupu' && values.length !== 2) throw new HTTPException(400, { message: 'Statusy zakupów: dokładnie dwie wartości (do kupienia, kupione)' });
+    // „Zrobione” i „Kupione” aplikacja rozpoznaje po nazwie; pierwsza wartość to status nowego zadania / zakupu
+    const stala = STALE_WARTOSCI[rodzaj.data];
+    if (stala && values.lastIndexOf(stala) < 1) throw new HTTPException(400, { message: `Wartości „${stala}” nie można zmienić, usunąć ani dać na początek listy` });
+    if (rodzaj.data === 'kod_nieobecnosci' && body.data.items.some((i) => i.kategoria && !RODZAJE_KODU.includes(i.kategoria as RodzajKodu))) throw new HTTPException(400, { message: 'Nieznany rodzaj kodu' });
     if (rodzaj.data === 'czynnosc_serwisowa') {
       const kat = new Set(listAll(db).filter((d) => d.rodzaj === 'kategoria').map((d) => d.wartosc));
       if (body.data.items.some((i) => i.kategoria && !kat.has(i.kategoria))) throw new HTTPException(400, { message: 'Nieznana kategoria czynności' });

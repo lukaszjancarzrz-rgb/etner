@@ -13,7 +13,7 @@ export const dictPutSchema = z.object({
     grupa: z.enum(DICT_GRUPY).nullish(),
     platne: z.boolean().nullish(),
     kolor: z.string().trim().min(1).nullish(),
-    /** Czynność serwisowa: kategoria, do której należy. */
+    /** Czynność serwisowa: kategoria, do której należy; kod nieobecności: rodzaj w Płacach (RODZAJE_KODU). */
     kategoria: z.string().trim().min(1).nullish(),
     /** Kategoria: domyślny cykl serwisu w miesiącach (R67). */
     cyklMies: z.number().int().min(1).max(120).nullish(),

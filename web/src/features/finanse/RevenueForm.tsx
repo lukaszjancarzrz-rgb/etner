@@ -13,7 +13,7 @@ import { Field, Input } from '../../core/ui/input.js';
 import { Select } from '../../core/ui/select.js';
 import { Dialog, Sheet } from '../../core/ui/sheet.js';
 import { toast } from '../../core/ui/toast.js';
-import { createVia, updateVia } from '../../core/write.js';
+import { createVia, tmpId, updateVia } from '../../core/write.js';
 import { parseZl } from '../leady/model.js';
 
 const zlText = (gr: number | null | undefined) => (gr == null ? '' : fmtZl(gr).replace(/\s?zł$/, ''));
@@ -74,15 +74,13 @@ export function RevenueForm({ revenue, prefill, fromJob, onClose }: { revenue?: 
       jobId: f.jobId || null, kategoria: f.kategoria || null, klient: f.klient.trim(), miejscowosc: f.miejscowosc.trim(), opis: f.opis.trim(),
       sposob: f.sposob, kwotaGr: kw.gr, dzien: f.dzien || null, innyMiesiac: f.innyMiesiac || null, nrFaktury: f.nrFaktury.trim(), materialyGr, uwagi: f.uwagi.trim(),
     };
+    const bezGr = kwBez && 'gr' in kwBez ? kwBez.gr : 0; // oba przychody w jednym zapisie: albo oba, albo żaden
     const fail = (x: Error) => toast('Przychód nie został zapisany', { body: x.message, tone: 'error' });
     const opt = { ...body, ...podzial, miesiac: body.innyMiesiac || body.dzien?.slice(0, 7) };
     void (revenue
       ? updateVia('revenues', revenue.id, opt, { kind: 'przychod', url: `/api/revenues/${revenue.id}`, method: 'PUT', body })
-      : createVia('revenues', { kind: 'przychod', url: '/api/revenues', method: 'POST', body }, opt)).catch(fail);
-    if (kwBez && 'gr' in kwBez && kwBez.gr > 0) {
-      const b2 = { ...body, sposob: 'bez' as const, kwotaGr: kwBez.gr, nrFaktury: '', materialyGr: null }; // materiały zostają przy części z fakturą
-      void createVia('revenues', { kind: 'przychod', url: '/api/revenues', method: 'POST', body: b2 }, { ...b2, ...rozbij(kwBez.gr, 'bez'), miesiac: opt.miesiac }).catch(fail);
-    }
+      : createVia('revenues', { kind: 'przychod', url: '/api/revenues', method: 'POST', body: { ...body, ...(bezGr && { bezFakturyGr: bezGr }) }, zachowaj: () => true }, opt,
+        bezGr ? [{ entity: 'revenues', rec: { ...body, id: tmpId(), sposob: 'bez', kwotaGr: bezGr, nrFaktury: '', materialyGr: null, ...rozbij(bezGr, 'bez'), miesiac: opt.miesiac, createdAt: new Date().toISOString() } }] : [])).catch(fail);
     onClose();
   }
   function remove() {

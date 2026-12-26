@@ -246,6 +246,8 @@ function EntryForm({ ownerType, ownerId }: { ownerType: 'job' | 'lead'; ownerId:
   const { files, setFiles, busy, previews, buttons, onPaste } = usePicker();
   const [err, setErr] = useState('');
   const alive = useRef(true);
+  const pusty = useRef(true);
+  pusty.current = !tekst && !files.length;
   const me = useMe();
   useEffect(() => () => { alive.current = false; }, []);
   useEffect(() => { if (files.length) setErr(''); }, [files.length]);
@@ -258,13 +260,14 @@ function EntryForm({ ownerType, ownerId }: { ownerType: 'job' | 'lead'; ownerId:
     const entryTmp = tmpId();
     const sent = files;
     const now = new Date().toISOString();
+    // odrzucony wpis wraca do formularza z tekstem i zdjęciami; gdy ekran już zamknięty albo pisany jest następny wpis – na listę „Nie wysłano”
+    const wraca = () => alive.current && pusty.current;
     // Podgląd od razu z lokalnych plików; prawdziwe miniatury przychodzą z serwera.
     const extra = sent.map((f, i) => ({ entity: 'attachments', rec: { id: `${entryTmp}-${i}`, ownerType: 'entry', ownerId: entryTmp, rodzaj: f.img ? 'zdjecie' : 'plik', nazwa: f.name, _src: f.url, createdAt: now } }));
-    void createVia('diary_entries', { kind: 'dziennik', url: '/api/diary', method: 'POST', body: { owner_type: ownerType, owner_id: ownerId, tekst: t }, files: sent.map((f) => f.file) },
+    void createVia('diary_entries', { kind: 'dziennik', url: '/api/diary', method: 'POST', body: { owner_type: ownerType, owner_id: ownerId, tekst: t }, files: sent.map((f) => f.file), zachowaj: () => !wraca() },
       { id: entryTmp, ownerType, ownerId, tekst: t, authorId: me?.id }, extra).then(() => { for (const f of sent) URL.revokeObjectURL(f.url); }, (x: Error) => {
-      // odrzucony wpis wraca do formularza z tekstem i zdjęciami
-      if (alive.current) { setTekst((cur) => cur || t); setFiles((cur) => (cur.length ? cur : sent)); setErr(x.message); }
-      else toast('Wpis nie został zapisany', { body: x.message, tone: 'error' });
+      if (wraca()) { setTekst(t); setFiles(sent); setErr(x.message); }
+      else toast('Wpis nie został zapisany', { body: `${x.message} Treść i zdjęcia czekają u góry ekranu: „Nie wysłano”.`, tone: 'error' });
     });
     setTekst('');
     setFiles([]);

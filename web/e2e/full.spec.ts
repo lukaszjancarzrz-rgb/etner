@@ -199,9 +199,11 @@ test('zadania: cykl „co miesiąc” i klient; po Zrobione termin = dziś + mie
   await expect(task).toContainText('co miesiąc');
   await expect(task.getByRole('link', { name: who })).toHaveAttribute('href', /^#kl\//);
   await expect(task).not.toContainText('wysyłanie');
+  const zapisane = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/api/tasks/')); // odświeżenie w tej samej milisekundzie wyprzedzało zapis w IndexedDB
   await task.getByRole('checkbox', { name: `Zrobione: ${tag}` }).click();
   const day = dayOf(new Date());
   await expect(task).toContainText(`następny ${fmt(addMonths(day, 1))}`);
+  await zapisane;
   await page.reload();
   await expect(task).toContainText(`następny ${fmt(addMonths(day, 1))}`);
   await expect(task).toContainText(`ostatnio ${fmt(day)}`);
@@ -265,6 +267,28 @@ test('słowniki: admin dodaje rodzaj zlecenia, wartość jest w formularzu zlece
   await page.getByRole('button', { name: 'Nowe zlecenie' }).click();
   await page.getByRole('dialog', { name: 'Nowe zlecenie' }).getByLabel('Rodzaj').click();
   await expect(page.getByRole('option', { name: val })).toBeVisible();
+});
+
+test('słowniki: nowy kod nieobecności wymaga wyboru, jak liczą go Płace; „Zrobione” bez zmiany nazwy', async ({ page }, info) => {
+  const kod = `opieka ${info.project.name}`;
+  await login(page, 'Tomasz Wrona');
+  await page.goto('/#ust');
+  const s = page.getByRole('region', { name: 'Słowniki' });
+  const pick = async (nazwa: string) => { await s.getByRole('combobox', { name: 'Słownik' }).click(); await page.getByRole('option', { name: nazwa }).click(); };
+  await pick('Kody nieobecności');
+  await expect(s.getByRole('combobox', { name: 'W Płacach: urlop' })).toContainText('Urlop wypoczynkowy');
+  await s.getByLabel('Nowa wartość').fill(kod);
+  await s.getByRole('button', { name: 'Dodaj' }).click();
+  await s.getByRole('button', { name: 'Zapisz słownik' }).click();
+  await expect(s.getByRole('alert')).toContainText(`Wybierz, jak Płace mają liczyć kod „${kod}”`);
+  if (process.env.SHOTS) await s.screenshot({ path: `${process.env.SHOTS}/kody-${info.project.name.startsWith('iPhone') ? 'tel' : 'pc'}.png` });
+  await s.getByRole('combobox', { name: `W Płacach: ${kod}` }).click();
+  await page.getByRole('option', { name: 'L4 (chorobowe)' }).click();
+  await s.getByRole('button', { name: 'Zapisz słownik' }).click();
+  await expect(page.getByText('Słownik zapisany', { exact: true })).toBeVisible();
+  await pick('Statusy zadań');
+  await expect(s.getByRole('button', { name: 'Usuń: Zrobione' })).toBeDisabled();
+  await expect(s.getByRole('button', { name: 'Usuń: W toku' })).toBeEnabled();
 });
 
 test('słowniki: usunięcie grupy zadań w użyciu → „Zamień na”, zadanie dostaje nową grupę; licznik P1 w menu', async ({ page }, info) => {

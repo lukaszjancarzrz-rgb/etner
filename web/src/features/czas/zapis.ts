@@ -71,7 +71,7 @@ export function ponowStop(userId: string | undefined): void {
 
 export type Pola = { jobId: string | null; od: string; do: string | null; komentarz: string };
 export const dodaj = (d: { jobId: string | null; od: string; do: string; komentarz: string; personId?: string }, tmp: Record<string, unknown>): Promise<unknown> =>
-  createVia('time_entries', { kind: 'czas-reczny', url: '/api/time-entries', method: 'POST', body: d }, { ...tmp, zrodlo: 'reczny', autoStop: false });
+  createVia('time_entries', { kind: 'czas-reczny', url: '/api/time-entries', method: 'POST', body: d, zachowaj: () => true }, { ...tmp, zrodlo: 'reczny', autoStop: false });
 /** Poprawka (też pusta = „zatwierdzone”): lokalnie od razu z autorem i czasem jak na serwerze. */
 export const popraw = (id: string, body: Record<string, unknown>, meId: string): Promise<unknown> =>
   updateVia('time_entries', id, { ...body, ...(typeof body.od === 'string' && { dzien: dayOf(body.od) }), edytowal: meId, edytowalAt: new Date().toISOString() },

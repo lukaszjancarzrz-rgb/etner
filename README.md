@@ -142,7 +142,7 @@ Na każdym telefonie otwórz adres produkcji, zaloguj się, dodaj aplikację do 
 
 ### Jak przychodzą nowe wersje
 
-- **Produkcja** (`etner`) zmienia się tylko wtedy, gdy powiesz Claude „wydaj na produkcję”: Claude wypycha sprawdzoną wersję na gałąź `produkcja`, a Render sam ją wdraża. W trakcie wdrożenia aplikacja jest niedostępna przez około minutę (usługa z dyskiem); zapisy z telefonów czekają w kolejce i wysyłają się same.
+- **Produkcja** (`etner`) zmienia się tylko wtedy, gdy powiesz Claude „wydaj na produkcję”: Claude wypycha sprawdzoną wersję na gałąź `produkcja`, a Render sam ją wdraża, gdy przejdą testy (kilka minut). W trakcie wdrożenia aplikacja jest niedostępna przez około minutę (usługa z dyskiem); zapisy z telefonów czekają w kolejce i wysyłają się same.
 
 - **Ustawienia usług** (plik `render.yaml`, m.in. polecenia budowania i startu produkcji) Render bierze z gałęzi `modul-1`, z której założono Blueprint – nawet dla usługi `etner`. Kod aplikacji produkcji pochodzi z gałęzi `produkcja`.
 
@@ -151,5 +151,5 @@ Nowych Blueprintów nie zakładasz.
 ### Kopie
 
 - **Baza na bieżąco:** Litestream (uruchamiany razem z aplikacją, gdy ustawiony jest `R2_BUCKET`) kopiuje każdą zmianę bazy do bucketu `R2_BUCKET` pod `db/`, przez 30 dni; osobne klucze nie są potrzebne. Bez R2 w logu przy starcie jest „Ciągła kopia bazy wyłączona”. Dodatkowo Render robi codzienną migawkę dysku.
-- **Zdjęcia co noc** do `R2_BACKUP_BUCKET` (jeśli ustawiony, prefiks `files/`), **tabele co noc** do arkusza Google (jeśli ustawiony). Stan widać w Ustawieniach („Stan kopii”).
+- **Zdjęcia co noc** do `R2_BACKUP_BUCKET` (jeśli ustawiony, prefiks `files/`), **pełna baza co noc** do `kopie-bazy/` w tym samym buckecie (bez niego w `R2_BUCKET`). Stan widać w Ustawieniach („Stan kopii”); gdy kopia nie zrobi się przez 36 godzin, administratorzy dostają rano powiadomienie.
 - Odtworzenie: `deploy/README-odtworzenie.md` (z pomocą Claude).

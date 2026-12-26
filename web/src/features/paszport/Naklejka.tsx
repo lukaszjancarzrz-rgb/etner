@@ -7,7 +7,7 @@ import { store, type Rec } from '../../core/store.js';
 import { Button } from '../../core/ui/button.js';
 import { Dialog, Sheet } from '../../core/ui/sheet.js';
 import { toast } from '../../core/ui/toast.js';
-import { drawLabel, LABEL_PX, labelBlob, printLabel, type Firma } from './naklejka.js';
+import { drawLabel, LABEL_PX, labelBlob, printLabel, type Firma } from './etykieta.js';
 
 const FIRMA_KEY = 'etner-firma';
 const ls = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* bez pamięci przeglądarki */ } } };

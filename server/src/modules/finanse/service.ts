@@ -38,7 +38,9 @@ const wylicz = (r: { kwotaGr: number; sposob: string; dzien?: string | null; inn
   miesiac: miesiacPrzychodu(r.dzien ?? null, r.innyMiesiac ?? null),
 });
 
-export function createRevenue(db: Db, userId: string, d: Opt<RevenueCreate>) {
+/** Z `bezFakturyGr` powstają dwa przychody (wywołuj w transakcji); wynik = część z fakturą, materiały zostają przy niej. */
+export function createRevenue(db: Db, userId: string, { bezFakturyGr, ...d }: Opt<RevenueCreate>) {
+  if (bezFakturyGr) createRevenue(db, userId, { ...d, sposob: 'bez', kwotaGr: bezFakturyGr, nrFaktury: '', materialyGr: null });
   const t = now();
   const row = db.insert(revenues).values({ ...d, ...wylicz(d), id: newId(), by: userId, createdAt: t, createdBy: userId, updatedAt: t }).returning().get();
   recordChange(db, userId, 'revenues', row.id, 'create', null, row);

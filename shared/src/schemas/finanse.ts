@@ -22,6 +22,8 @@ export const revenueCreateSchema = z.object({
   nrFaktury: txt.max(100).default(''),
   materialyGr: gr.min(0).nullable().optional(),
   uwagi: txt.default(''),
+  /** Część bez faktury: drugi przychód „Bez faktury” w tym samym zapisie (oba albo żaden). */
+  bezFakturyGr: gr.positive().optional(),
 });
 export type RevenueCreate = z.infer<typeof revenueCreateSchema>;
 

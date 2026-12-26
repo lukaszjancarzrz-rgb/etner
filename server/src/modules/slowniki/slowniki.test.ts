@@ -157,6 +157,29 @@ describe('słowniki', () => {
     expect((await put(app, 'grupa_zadan', admin, [])).status).toBe(200);
   });
 
+  it('kod nieobecności: zmiana nazwy zapamiętuje dotychczasowy rodzaj w Płacach, wybrany rodzaj wygrywa, nieznany 400', async () => {
+    const { deps, app, admin } = await setup();
+    const items = (zm: Record<string, object>) => list(deps.db, 'kod_nieobecnosci').map((r) => ({ id: r.id, wartosc: r.wartosc, platne: r.platne, kolor: r.kolor, ...zm[r.wartosc] }));
+    const rodzaje = () => Object.fromEntries(list(deps.db, 'kod_nieobecnosci').map((r) => [r.wartosc, r.kategoria]));
+    expect((await put(app, 'kod_nieobecnosci', admin, [...items({ urlop: { wartosc: 'Wypoczynkowy' }, L4: { wartosc: 'Chorobowe' } }), { wartosc: 'opieka', kategoria: 'L4' }])).status).toBe(200);
+    expect(rodzaje()).toMatchObject({ Wypoczynkowy: 'wypoczynkowy', Chorobowe: 'L4', szkolenie: 'praca', wolne: 'wolne', UŻ: 'naZadanie', opieka: 'L4' });
+    expect((await put(app, 'kod_nieobecnosci', admin, items({ Chorobowe: { wartosc: 'praca zdalna' }, szkolenie: { kategoria: 'wolne' } }))).status).toBe(200); // bez rodzaju (starsza wersja aplikacji): zostaje zapisany
+    expect(rodzaje()).toMatchObject({ 'praca zdalna': 'L4', szkolenie: 'wolne' });
+    expect((await put(app, 'kod_nieobecnosci', admin, items({ szkolenie: { kategoria: 'xyz' } }))).status).toBe(400);
+  });
+
+  it('„Zrobione” i „Kupione”: bez zmiany nazwy, usunięcia i pierwszego miejsca; reszta statusów zadań dowolna', async () => {
+    const { deps, app, admin } = await setup();
+    const items = (rodzaj: 'status_zadania' | 'status_zakupu', from = '', to = '') => list(deps.db, rodzaj).map((r) => ({ id: r.id, wartosc: r.wartosc === from ? to : r.wartosc }));
+    expect((await put(app, 'status_zadania', admin, items('status_zadania', 'Zrobione', 'Gotowe'))).status).toBe(400);
+    expect((await put(app, 'status_zadania', admin, items('status_zadania').filter((x) => x.wartosc !== 'Zrobione'))).status).toBe(400);
+    expect((await put(app, 'status_zadania', admin, items('status_zadania').reverse())).status).toBe(400);
+    expect((await put(app, 'status_zakupu', admin, items('status_zakupu', 'Kupione', 'Mamy'))).status).toBe(400);
+    expect((await put(app, 'status_zakupu', admin, items('status_zakupu').reverse())).status).toBe(400);
+    expect((await put(app, 'status_zadania', admin, [...items('status_zadania', 'W toku', 'W trakcie'), { wartosc: 'Czeka' }])).status).toBe(200);
+    expect((await put(app, 'status_zakupu', admin, items('status_zakupu', 'Do kupienia', 'Kupić'))).status).toBe(200);
+  });
+
   it('usunięcie z zamianą (R59): rekordy wszystkich modułów dostają nową wartość w jednej transakcji, wpisy w changes, opId', async () => {
     const { deps, app, admin, worker } = await setup();
     const db = deps.db;

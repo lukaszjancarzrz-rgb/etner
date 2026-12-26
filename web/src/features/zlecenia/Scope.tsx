@@ -123,12 +123,12 @@ function ScopeForm({ jobId, item, next, atts, onClose }: { jobId: string; item?:
     const failed = (title: string) => (x: Error) => { done(); fail(title)(x); }; // podglądy zwalniamy też po odrzuceniu
     if (!item) {
       const id = tmpId();
-      void createVia('job_scope_items', { kind: 'zakres', url: `/api/jobs/${jobId}/scope`, method: 'POST', body: { tekst: t }, files: blobs },
+      void createVia('job_scope_items', { kind: 'zakres', url: `/api/jobs/${jobId}/scope`, method: 'POST', body: { tekst: t }, files: blobs, zachowaj: () => true },
         { id, jobId, tekst: t, kolejnosc: next, createdBy: me?.id }, tmpAtts(id, sent)).then(done, failed('Punkt nie został zapisany'));
     } else {
       const extra = tmpAtts(item.id, sent);
       void outbox.enqueue({
-        kind: 'zakres', url: `/api/scope/${item.id}`, method: 'PUT', body: { ...(t !== item.tekst && { tekst: t }), ...(gone.length && { removePhotos: gone }) }, files: blobs,
+        kind: 'zakres', url: `/api/scope/${item.id}`, method: 'PUT', body: { ...(t !== item.tekst && { tekst: t }), ...(gone.length && { removePhotos: gone }) }, files: blobs, zachowaj: () => true,
         optimistic: (s) => {
           const r = s.get('job_scope_items', item.id);
           if (r) s.put('job_scope_items', { ...r, tekst: t });

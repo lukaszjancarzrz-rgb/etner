@@ -37,6 +37,16 @@ describe('finanse', () => {
     expect((await app.request('/api/revenues/nie-ma', req(admin, 'DELETE'))).status).toBe(404);
   });
 
+  it('przychód z częścią bez faktury: dwa przychody w jednym zapisie, powtórka z kolejki nie dubluje, błąd nie zostawia połowy', async () => {
+    const { app, admin } = await setup();
+    const body = { opId: 'op-1', sposob: 'vat8', kwotaGr: 10800, dzien: '2026-10-28', nrFaktury: 'FV/7', materialyGr: 500, bezFakturyGr: 3000 };
+    for (let i = 0; i < 2; i++) expect(await (await app.request('/api/revenues', req(admin, 'POST', body))).json()).toMatchObject({ sposob: 'vat8', nettoGr: 10000 });
+    const rows = async () => (await (await app.request('/api/revenues', req(admin, 'GET'))).json()) as any[];
+    expect((await rows()).map((r) => [r.sposob, r.kwotaGr, r.nrFaktury, r.materialyGr, r.miesiac]).sort()).toEqual([['bez', 3000, '', null, '2026-10'], ['vat8', 10800, 'FV/7', 500, '2026-10']]);
+    expect((await app.request('/api/revenues', req(admin, 'POST', { ...body, opId: 'op-2', bezFakturyGr: -1 }))).status).toBe(400);
+    expect(await rows()).toHaveLength(2);
+  });
+
   it('stawka osobodnia w ustawieniach: domyślnie 0, zapis, brak pola nie zeruje', async () => {
     const { app, admin } = await setup();
     expect(await (await app.request('/api/settings/finanse', req(admin, 'GET'))).json()).toMatchObject({ stawkaOsobodniaGr: 0 });

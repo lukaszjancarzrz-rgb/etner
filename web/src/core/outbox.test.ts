@@ -265,5 +265,70 @@ describe('outbox', () => {
     expect((await keys()).filter((k) => String(k).startsWith('obu:'))).toHaveLength(0);
     await o.stop();
   });
-});
 
+  it('jedno złe zdjęcie: wpis idzie z tekstem i resztą zdjęć, złe zostaje na liście „Nie wysłano”', async () => {
+    const bodies: any[] = [], msgs: any[] = [];
+    server.use(
+      http.post(`${B}/api/uploads`, async ({ request }) => {
+        const f = (await request.formData()).get('file') as File;
+        const t = await f.text(); // sztuczna baza w teście gubi nazwy plików
+        return t === 'zle' ? HttpResponse.json({ error: 'Nie udało się odczytać zdjęcia.' }, { status: 415 }) : HttpResponse.json({ uploadId: t });
+      }),
+      http.post(`${B}/api/diary`, async ({ request }) => { bodies.push(await request.json()); return HttpResponse.json({ id: 'd1' }); }),
+    );
+    const onFail = (e: Event) => msgs.push((e as CustomEvent).detail);
+    bus.addEventListener('outbox-failed', onFail);
+    const o = createOutbox({ store: createStore(), ...fast });
+    await o.start();
+    const plik = (t: string) => new Blob([t], { type: 'image/jpeg' });
+    await o.enqueue({ kind: 'dziennik', url: '/api/diary', method: 'POST', body: { tekst: 'a' }, files: [plik('1'), plik('zle'), plik('2')] });
+    bus.removeEventListener('outbox-failed', onFail);
+    expect(bodies).toEqual([{ tekst: 'a', opId: expect.any(String), uploads: ['1', '2'] }]);
+    expect(msgs).toMatchObject([{ title: 'Zapisano bez jednego pliku', message: 'plik-2.jpg: Nie udało się odczytać zdjęcia.' }]);
+    expect(o.odrzucone()).toMatchObject([{ kind: 'dziennik', url: '', body: {}, error: 'plik-2.jpg: Nie udało się odczytać zdjęcia.' }]);
+    expect(o.odrzucone()[0]!.files).toHaveLength(1);
+    await o.stop();
+  });
+
+  it('odrzucony po ponownym otwarciu aplikacji zostaje na liście; ponów wysyła całość jeszcze raz, usuń kasuje', async () => {
+    let ok = false;
+    const bodies: any[] = [];
+    let up = 0;
+    server.use(
+      http.post(`${B}/api/uploads`, () => HttpResponse.json({ uploadId: `u${++up}` })),
+      http.post(`${B}/api/diary`, async ({ request }) => { bodies.push(await request.json()); return ok ? HttpResponse.json({ id: 'd1' }) : HttpResponse.json({ error: 'Nie znaleziono zlecenia' }, { status: 404 }); }),
+    );
+    const o1 = createOutbox({ store: createStore(), ...fast }); // zamknięta aplikacja: zapis tylko w telefonie
+    o1.enqueue({ kind: 'dziennik', url: '/api/diary', method: 'POST', body: { tekst: 'ważne' }, files: [new Blob(['x'], { type: 'image/jpeg' })] }).catch(() => {});
+    await o1.refresh();
+    const o2 = createOutbox({ store: createStore(), ...fast });
+    await o2.start();
+    await until(() => o2.odrzucone().length === 1 && o2.pending() === 0);
+    const [it] = o2.odrzucone();
+    expect(it).toMatchObject({ body: { tekst: 'ważne' }, error: 'Nie znaleziono zlecenia' });
+    await expect(o2.ponow(it!.opId)).rejects.toThrow('Nie znaleziono zlecenia'); // nadal odrzucony = nadal na liście
+    expect(o2.odrzucone()).toHaveLength(1);
+    ok = true;
+    await o2.ponow(it!.opId);
+    expect(o2.odrzucone()).toHaveLength(0);
+    expect(bodies.at(-1)).toMatchObject({ tekst: 'ważne', opId: it!.opId, uploads: ['u3'] });
+    expect(await stored()).toBe(0);
+    await o2.stop();
+  });
+
+  it('formularz, który sam oddaje treść (zachowaj = false), i usuwanie nie trafiają na listę; tekst z zachowaj = true trafia', async () => {
+    server.use(http.all(`${B}/api/x`, () => HttpResponse.json({ error: 'nie' }, { status: 400 })), http.post(`${B}/api/uploads`, () => HttpResponse.json({ uploadId: 'u' })));
+    const o = createOutbox({ store: createStore(), ...fast });
+    await o.start();
+    const w = { kind: 't', url: '/api/x', body: { tekst: 'a' } };
+    await expect(o.enqueue({ ...w, method: 'POST', files: [new Blob(['x'])], zachowaj: () => false })).rejects.toThrow('nie');
+    await expect(o.enqueue({ ...w, method: 'POST' })).rejects.toThrow('nie');
+    await expect(o.enqueue({ ...w, method: 'DELETE', zachowaj: () => true })).rejects.toThrow('nie');
+    expect(o.odrzucone()).toHaveLength(0);
+    await expect(o.enqueue({ ...w, method: 'POST', zachowaj: () => true })).rejects.toThrow('nie');
+    expect(o.odrzucone()).toHaveLength(1);
+    await o.odrzuc(o.odrzucone()[0]!.opId);
+    expect(o.odrzucone()).toHaveLength(0);
+    await o.stop();
+  });
+});

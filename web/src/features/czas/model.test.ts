@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { czasomierzTekst, doSprawdzenia, filtruj, licznik, minuty, poprawione, roznica, sumyDni, sumyMiesiac, trwajacy, tydzienTekst, wgDni } from './model.js';
+import { kolizja, czasomierzTekst, doSprawdzenia, filtruj, licznik, minuty, poprawione, roznica, sumyDni, sumyMiesiac, trwajacy, tydzienTekst, wgDni } from './model.js';
 
 const e = (x: Record<string, unknown>) => ({ id: 'x', userId: 'u1', personId: 'p1', jobId: 'j1', dzien: '2026-11-13', od: '2026-11-13T06:25:00.000Z', do: '2026-11-13T15:00:00.000Z', odCz: '2026-11-13T06:25:00.000Z', doCz: '2026-11-13T15:00:00.000Z', zrodlo: 'czasomierz', autoStop: false, ...x });
 
@@ -46,5 +46,17 @@ describe('czas model', () => {
     expect(filtruj(es, { rodzaj: 'wszystkie', jobId: 'none' }).map((x) => x.id)).toEqual(['b']);
     expect(tydzienTekst('2026-11-14')).toBe('09.11 – 15.11.2026');
     expect(licznik('2026-11-13T06:00:00.000Z', Date.parse('2026-11-13T08:14:36.000Z'))).toBe('2:14:36');
+  });
+});
+
+describe('kolizja', () => {
+  it('nachodzące godziny tej samej osoby; styk, inna osoba, usunięty i ten sam wpis nie przeszkadzają; trwający = do teraz', () => {
+    const e = (id: string, od: string, doo: string | null, x = {}) => ({ id, personId: 'a', od: `2026-11-10T${od}:00.000Z`, do: doo && `2026-11-10T${doo}:00.000Z`, ...x });
+    const es = [e('1', '07:00', '12:00'), e('2', '12:00', '15:00', { deletedAt: 'x' }), e('3', '12:00', '15:00', { personId: 'b' }), e('4', '16:00', null)];
+    const k = (od: string, doo: string, skip?: string) => kolizja(es, 'a', `2026-11-10T${od}:00.000Z`, `2026-11-10T${doo}:00.000Z`, '2026-11-10T17:00:00.000Z', skip)?.id;
+    expect(k('11:59', '13:00')).toBe('1');
+    expect(k('12:00', '16:00')).toBeUndefined();
+    expect(k('16:30', '16:40')).toBe('4');
+    expect(k('08:00', '09:00', '1')).toBeUndefined();
   });
 });

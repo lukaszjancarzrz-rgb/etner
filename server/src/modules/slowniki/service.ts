@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { doRozliczenia, newId, type DictGrupa, type DictPut, type DictRodzaj } from '@etner/shared';
+import { doRozliczenia, newId, rodzajZNazwy, type DictGrupa, type DictPut, type DictRodzaj } from '@etner/shared';
 import { HTTPException } from 'hono/http-exception';
 import { recordChange } from '../../core/changes.js';
 import type { DictRefs } from '../../core/dict-refs.js';
@@ -81,8 +81,8 @@ export function replace(db: Db, userId: string, rodzaj: DictRodzaj, items: DictP
 
   items.forEach((it, kolejnosc) => {
     const old = matched[kolejnosc];
-    // starszy klient bez pola cyklMies nie kasuje zapisanego cyklu
-    const vals = { wartosc: it.wartosc, kolejnosc, grupa: it.grupa ?? null, platne: it.platne ?? null, kolor: it.kolor ?? null, kategoria: it.kategoria ?? null, cyklMies: it.cyklMies === undefined ? old?.cyklMies ?? null : it.cyklMies };
+    // starszy klient bez pola cyklMies nie kasuje zapisanego cyklu; kod nieobecności bez rodzaju zapamiętuje ten ze starej nazwy (zmiana nazwy nie zmienia rozliczeń)
+    const vals = { wartosc: it.wartosc, kolejnosc, grupa: it.grupa ?? null, platne: it.platne ?? null, kolor: it.kolor ?? null, kategoria: it.kategoria ?? (rodzaj === 'kod_nieobecnosci' ? old?.kategoria ?? rodzajZNazwy(old?.wartosc ?? it.wartosc) : null), cyklMies: it.cyklMies === undefined ? old?.cyklMies ?? null : it.cyklMies };
     if (!old) {
       const row = db.insert(dict).values({ id: newId(), rodzaj, ...vals, createdAt: now, createdBy: userId, updatedAt: now }).returning().get();
       recordChange(db, userId, 'dict', row.id, 'create', null, row);

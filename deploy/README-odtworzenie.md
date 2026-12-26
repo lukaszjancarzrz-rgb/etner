@@ -52,7 +52,3 @@ Zdjęcia leżą w buckecie kopii pod `files/<klucz>`; w bazie klucze są bez pre
 Gdy aplikacja działa na dysku (bez R2), skopiuj pliki do `$DATA_DIR/files/` (`aws s3 sync s3://etner-backup/files/ $DATA_DIR/files/ --endpoint-url $R2_ENDPOINT`).
 
 Uwaga: kopia zdjęć dodaje nowe pliki, nie usuwa starych, więc zdjęcia usunięte w aplikacji zostają w kopii.
-
-## Ostatnia deska ratunku
-
-Arkusz Google (karta `_info` pokazuje datę eksportu i liczbę wierszy) zawiera wszystkie tabele z usuniętymi rekordami. Nagłówki to nazwy kolumn bazy, kwoty (`*_gr`) są w złotych, wartości logiczne jako TRUE/FALSE.

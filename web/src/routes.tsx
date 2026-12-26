@@ -100,10 +100,12 @@ export const navKey = (screen: string, admin = false): string => (admin && scree
 
 // poprzedni adres w aplikacji (np. po zapisie wpisu: „wstecz”, gdy przyszliśmy z teczki – bez podwójnego wpisu historii)
 let prevHash = '';
+let seenHash = ''; // adres z ostatniego hashchange; na wolnym telefonie zdarzenia spóźniają się za location.hash
 // adres ekranu, z którego weszliśmy na obecny ekran (np. Finanse → karta zlecenia); kliknięcia w obrębie ekranu go nie zmieniają
 let enteredFrom = '';
 if (typeof addEventListener === 'function') addEventListener('hashchange', (e) => {
   prevHash = new URL(e.oldURL).hash;
+  seenHash = new URL(e.newURL).hash;
   if (parseHash(prevHash).screen !== parseHash(new URL(e.newURL).hash).screen) enteredFrom = prevHash;
 });
 /** Adres poprzedniego ekranu (inny ekran niż obecny), np. do „Wróć” w panelu na komputerze. */
@@ -124,7 +126,7 @@ export function useView<T extends string>({ screen, param }: Route, views: reado
   useEffect(() => {
     lastView.set(screen, view);
     if (param === view) return;
-    if (prevHash && parseHash(prevHash).screen === screen) history.back(); // pozycja menu kliknięta na tym samym ekranie: bez drugiego wpisu
+    if (prevHash && seenHash === location.hash && parseHash(prevHash).screen === screen) history.back(); // pozycja menu kliknięta na tym samym ekranie: bez drugiego wpisu
     else location.replace(`#${screen}/${view}`);
   }, [screen, param, view]);
   return [view, (v) => go(`#${screen}/${v}`)];

@@ -26,6 +26,10 @@ export const czasomierzTekst = (e: Rec): string => `czasomierz: ${godzinaPl(e.od
 /** „13.11 18:02”. */
 export const kiedy = (iso: string): string => `${dm(dayOf(iso))} ${godzinaPl(iso)}`;
 
+/** Wpis tej osoby, na który nachodzi [od, do) – reguła serwera (trwający = do teraz). */
+export const kolizja = (es: Rec[], personId: string, od: string, doo: string, now: Date | string, skipId?: string): Rec | undefined =>
+  es.find((e) => !e.deletedAt && e.personId === personId && e.id !== skipId && Date.parse(e.od) < Date.parse(doo) && Date.parse(e.do ?? (typeof now === 'string' ? now : now.toISOString())) > Date.parse(od));
+
 export type Dzien = { dzien: string; minuty: number; wpisy: Rec[] };
 /** Dni od najnowszego, wpisy w dniu od najnowszego. */
 export function wgDni(es: Rec[], now: Date | string): Dzien[] {

@@ -91,7 +91,7 @@ function Form({ t, siteId, kategoria, entry, jobId, back, title }: { t: NonNulla
     const sent = files;
     const revoke = () => { for (const f of sent) URL.revokeObjectURL(f.url); };
     if (entry) {
-      void updateVia('service_entries', entry.id, fields, { kind: 'paszport', url: `/api/service-entries/${entry.id}`, method: 'PUT', body: fields, files: sent.map((f) => f.file), uploadsAs: 'uploadIds' })
+      void updateVia('service_entries', entry.id, fields, { kind: 'paszport', url: `/api/service-entries/${entry.id}`, method: 'PUT', body: fields, files: sent.map((f) => f.file), uploadsAs: 'uploadIds', zachowaj: () => true })
         .then(revoke, fail('Wpis nie został zapisany'));
     } else {
       const id = tmpId(), now = new Date().toISOString();
@@ -101,7 +101,7 @@ function Form({ t, siteId, kategoria, entry, jobId, back, title }: { t: NonNulla
       if (folderTmp) extra.push({ entity: 'passport_folders', rec: { id: folderTmp, siteId, kategoria, nastepnySerwis: nextDay || null, cyklMies: cykl ?? null, przypomnienia: true, createdAt: now } as never });
       const f0 = t.folder;
       void createVia('service_entries', {
-        kind: 'paszport', url: '/api/service-entries', method: 'POST', files: sent.map((f) => f.file), uploadsAs: 'uploadIds',
+        kind: 'paszport', url: '/api/service-entries', method: 'POST', files: sent.map((f) => f.file), uploadsAs: 'uploadIds', zachowaj: () => true,
         body: { ...target(t, siteId, kategoria), ...fields, ...(nextDay && { nastepnySerwis: nextDay }) },
         optimistic: (s) => { if (f0 && nextDay) s.put('passport_folders', { ...(s.get('passport_folders', f0.id) ?? f0), nastepnySerwis: nextDay }); },
       }, { id, ...fields, folderId: t.folder?.id ?? folderTmp, siteId, kategoria, authorId: me?.id }, extra).then(revoke, fail('Wpis serwisowy nie został zapisany'));

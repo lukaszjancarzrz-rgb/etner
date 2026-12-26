@@ -1,7 +1,7 @@
-import { getConnInfo } from '@hono/node-server/conninfo';
 import { anchors, dayOf, type Firma } from '@etner/shared';
 import type { Context, Hono } from 'hono';
 import type { AppDeps } from '../../app.js';
+import { clientIp } from '../../core/client-ip.js';
 import * as klienci from '../klienci/service.js';
 import * as svc from './service.js';
 
@@ -13,17 +13,6 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const ENT: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ENT[c]!);
 const pl = (d: string) => d.split('-').reverse().join('.');
-
-/**
- * Adres klienta: nagłówek Cloudflare przed Render (nadpisywany przez Cloudflare), inaczej ostatni wpis X-Forwarded-For
- * (dopisany przez proxy; wcześniejsze podaje sam klient), inaczej gniazdo. Bez Cloudflare podrobiony nagłówek
- * pozwala tylko obejść limit (tokeny i tak nie do zgadnięcia), nie zablokować innych.
- */
-function clientIp(c: Context): string {
-  const fwd = c.req.header('cf-connecting-ip')?.trim() || c.req.header('x-forwarded-for')?.split(',').pop()?.trim();
-  if (fwd) return fwd;
-  try { return getConnInfo(c).remote.address ?? '?'; } catch { return '?'; }
-}
 
 const CSS = `:root{--bg:#eef2f4;--card:#fff;--ink:#0a2240;--mut:#4a5d70;--line:#d3dce5;--acc:#13808f;--warn:#a85d00;--plate:#0a2240;--plate-ink:#fff;--plate-mut:#b9c8d6}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}

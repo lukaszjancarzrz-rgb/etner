@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { newId } from '@etner/shared';
 import { testDeps, addUser } from '../test-utils.js';
-import { errors, settings, users } from '../core/schema-base.js';
+import { errors, pushSubscriptions, settings, users } from '../core/schema-base.js';
 import { attachments } from '../modules/dziennik/schema.js';
 import { kopieCrons, keysToCopy, copyPhotos } from './kopie.js';
 
@@ -55,5 +55,23 @@ describe('zadania kopii', () => {
     copied.length = 0;
     await copyPhotos(deps.db, async (k) => { copied.push(k); }, '2026-10-01T00:00:00.000Z');
     expect(copied).not.toContain('avatar/stary.webp');
+  });
+
+  it('kopie-alarm: rano powiadomienie do adminów, gdy kopia starsza niż 36 h; świeża = cisza, zdjęcia bez ustawionego magazynu pomijane', async () => {
+    const deps = { ...testDeps(), now: () => new Date('2026-12-24T06:00:00.000Z'), sent: [] as { endpoint: string; title: string; body: string }[] };
+    deps.push = async (sub, payload) => { deps.sent.push({ endpoint: sub.endpoint, ...JSON.parse(payload) }); return { statusCode: 201 }; };
+    for (const role of ['admin', 'pracownik'] as const) {
+      const id = addUser(deps, { role }).user.id, t = deps.now().toISOString();
+      deps.db.insert(pushSubscriptions).values({ id: newId(), createdAt: t, updatedAt: t, userId: id, endpoint: role, p256dh: 'p', auth: 'a' }).run();
+    }
+    const alarm = async (env: Record<string, string>) => { deps.sent.length = 0; await kopieCrons(env).find((c) => c.name === 'kopie-alarm')!.run(deps); return deps.sent.map((s) => [s.endpoint, s.body.split('. Szcz')[0]]); };
+    const at = (key: string, value: string) => deps.db.insert(settings).values({ key, value, updatedAt: value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run();
+    expect(kopieCrons({}).find((c) => c.name === 'kopie-alarm')!.schedule).toBe('rano');
+    expect(await alarm({})).toEqual([['admin', 'Baza: jeszcze żadnej']]);
+    at('kopia_bazy_at', '2026-12-24T02:45:00.000Z');
+    expect(await alarm({})).toEqual([]);
+    expect(await alarm({ R2_BACKUP_BUCKET: 'b' })).toEqual([['admin', 'Zdjęcia: jeszcze żadnej']]);
+    at('kopia_zdjec_at', '2026-12-21T02:00:00.000Z');
+    expect(await alarm({})).toEqual([['admin', 'Zdjęcia: ostatnia 21.12 o 3:00']]);
   });
 });

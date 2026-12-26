@@ -96,6 +96,19 @@ describe('logowanie hasłem', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('cudze błędne próby z innego adresu nie blokują właściciela; z wielu adresów staje na 50 na login', async () => {
+    const { deps, app } = setup();
+    const { login, haslo } = addUser(deps);
+    const z = (ip: string, h: string) => app.request('/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ login, haslo: h }) });
+    for (let i = 0; i < 6; i++) await z('1.1.1.1', 'zle-haslo');
+    expect((await z('1.1.1.1', haslo)).status).toBe(429);
+    expect((await z('2.2.2.2', haslo)).status).toBe(200);
+    const codes = [];
+    for (let i = 0; i < 51; i++) codes.push((await z(`3.3.3.${Math.floor(i / 5)}`, 'zle-haslo')).status);
+    expect(codes.filter((c) => c === 401)).toHaveLength(50);
+    expect(codes.at(-1)).toBe(429);
+  }, 20_000);
+
   it('równoległe próby też są ograniczone do 5; wariant wielkości liter i spacji dzieli licznik', async () => {
     const { deps, app } = setup();
     const { login, haslo } = addUser(deps);
