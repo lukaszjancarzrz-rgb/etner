@@ -1,6 +1,7 @@
 import { PARAMETRY_2026 } from '@etner/shared';
 import { describe, expect, it } from 'vitest';
-import { czyDzienPracy, dniRobocze, kalkulatorUmowy, kosztDnia, kosztGodziny, minutyCzasu, kosztyPracownikowMiesiecy, podsumowanieRoku, robociznaZlecenia, rodzajNieobecnosci, rozliczenieMiesiaca, type Dane } from './model.js';
+import { czyDzienPracy, dniRobocze, kalkulatorUmowy, kosztDnia, kosztGodziny, minutyCzasu, kosztyPracownikowMiesiecy, podsumowanieRoku, przygotuj, robociznaZlecenia, rodzajNieobecnosci, rozliczenieMiesiaca, type Dane } from './model.js';
+import { okres } from './fmt.js';
 
 const p = PARAMETRY_2026;
 const dane = (x: Partial<Dane> = {}): Dane => ({
@@ -65,6 +66,26 @@ describe('rozliczenieMiesiaca', () => {
     const r = dane();
     r.osoby[0]!.kosztRecznyGr = 100_820;
     expect(rozliczenieMiesiaca(r, '2026-06').wiersze[0]!.kosztUmowy).toBe(100_820);
+  });
+});
+
+describe('terminyUrlopow', () => {
+  it('łączy kolejne dni robocze tego samego rodzaju, osobno liczy zaplanowane; suma zgodna z „Urlopami”', () => {
+    const e = (dzien: string, kod = 'urlop', polDnia = false) => ({ id: `${dzien}${kod}`, personId: 'a', dzien, rodzaj: 'kod', kod, polDnia });
+    const d = dane({ dzis: '2026-08-10', entries: [
+      e('2026-08-10'), e('2026-08-11'), // dziś = wykorzystany, jutro = zaplanowany
+      e('2026-04-03'), e('2026-04-04'), e('2026-04-07', 'urlop', true), // piątek, sobota (nie liczy się), wtorek po Poniedziałku Wielkanocnym
+      e('2026-05-04'), e('2026-05-05', 'na żądanie'), e('2026-05-07', 'na żądanie'), e('2026-05-08', 'L4'), e('2025-12-31'),
+    ] });
+    const P = przygotuj(d);
+    const t = P.terminyUrlopow('2026').get('a')!;
+    expect(t.map((x) => [x.od, x.do, x.dni, x.rodzaj, x.plan])).toEqual([
+      ['2026-04-03', '2026-04-07', 1.5, 'wypoczynkowy', false], ['2026-05-04', '2026-05-04', 1, 'wypoczynkowy', false],
+      ['2026-05-05', '2026-05-05', 1, 'naZadanie', false], ['2026-05-07', '2026-05-07', 1, 'naZadanie', false],
+      ['2026-08-10', '2026-08-10', 1, 'wypoczynkowy', false], ['2026-08-11', '2026-08-11', 1, 'wypoczynkowy', true],
+    ]);
+    expect(t.reduce((s, x) => s + x.dni, 0)).toBe(P.urlopyRoku('2026').get('a')!.wykorzystany);
+    expect([okres('2026-12-24', '2026-12-24'), okres('2026-08-03', '2026-08-14'), okres('2026-07-28', '2026-08-08')]).toEqual(['24 gru', '3–14 sie', '28 lip – 8 sie']);
   });
 });
 

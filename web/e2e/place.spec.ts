@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addDays, dayOf, isWorkday, mondayOf } from '@etner/shared';
 
 async function login(page: Page, name: string) {
   await page.goto('/');
@@ -55,4 +56,19 @@ test('płace: godziny wpisane w tabeli i zaliczka liczą „do wypłaty” w roz
   await wybierz('Miesiąc', 'Marzec');
   // 100 h × 30 zł − 1000 zł zaliczki
   await expect(page.getByLabel('Płace').getByText(/2\s000,00/).first()).toBeVisible();
+});
+
+test('płace: w Urlopach widać terminy – zaplanowany urlop z harmonogramu', async ({ page }, info) => {
+  // dane demo: Kamil ma urlop w poniedziałek i wtorek przyszłego tygodnia (dni wolne pominięte)
+  const pon = addDays(mondayOf(dayOf(new Date())), 7);
+  const dzien = [pon, addDays(pon, 1)].find((d) => isWorkday(d, []) === 1)!;
+  await login(page, 'Tomasz Wrona');
+  await page.goto('/#place');
+  if (info.project.name.startsWith('iPhone')) { await page.getByLabel('Widok').click(); await page.getByRole('option', { name: 'Urlopy' }).click(); }
+  else await page.getByRole('radio', { name: 'Urlopy' }).click();
+  await expect(page).toHaveURL(/#place\/urlopy$/);
+  await page.getByLabel('Rok', { exact: true }).click();
+  await page.getByRole('option', { name: dzien.slice(0, 4), exact: true }).click();
+  const terminy = page.getByRole('list', { name: /^Terminy urlopów: Kamil/ });
+  await expect(terminy.getByRole('listitem').filter({ hasText: 'zaplanowany' }).first()).toContainText(new RegExp(`^${Number(dzien.slice(8))}[ –]`));
 });

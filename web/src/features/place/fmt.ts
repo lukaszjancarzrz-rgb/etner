@@ -10,6 +10,13 @@ export const zlText = (gr: number): string => (gr / 100).toFixed(2).replace('.',
 /** Godziny i dni (do 1 miejsca po przecinku), zero jako myślnik. */
 export const lb = (v: number | null | undefined): string => (v ? v.toLocaleString('pl-PL', { maximumFractionDigits: 1 }) : '—');
 
+/** Termin od–do: „24 gru”, „3–14 sie”, „28 lip – 8 sie”. */
+export function okres(od: string, doDnia: string): string {
+  const d = (x: string) => Number(x.slice(8)), m = (x: string) => MIES[Number(x.slice(5, 7)) - 1]!.toLowerCase();
+  if (od === doDnia) return `${d(od)} ${m(od)}`;
+  return od.slice(0, 7) === doDnia.slice(0, 7) ? `${d(od)}–${d(doDnia)} ${m(od)}` : `${d(od)} ${m(od)} – ${d(doDnia)} ${m(doDnia)}`;
+}
+
 /** Godziny z pola: puste = null (brak), inaczej liczba 0–744 albo błąd. */
 export function parseH(text: string): number | null | 'error' {
   const s = text.trim().replace(',', '.');

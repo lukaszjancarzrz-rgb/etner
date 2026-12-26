@@ -1,4 +1,4 @@
-import { fmtZl, isWorkday, parametryMiesiaca, type Forma, type Parametry } from '@etner/shared';
+import { fmtZl, isWorkday, nextWorkday, parametryMiesiaca, type Forma, type Parametry } from '@etner/shared';
 import type { Rec } from '../../core/store.js';
 
 /** Płace: liczenie jak w arkuszu (Rozliczenie miesiąca, Statystyki urlopów, Podsumowanie płac). Kwoty w groszach. */
@@ -73,6 +73,9 @@ export interface UrlopOsoby {
   wykorzystany: number; platneRazem: number; darmowe: number; pozostalo: number; ustawowy: number | null;
 }
 
+/** Jeden termin urlopu; `plan` = dopiero w przyszłości. */
+export interface TerminUrlopu { od: string; do: string; dni: number; rodzaj: Nieobecnosc; plan: boolean }
+
 // ---------- przygotowanie danych (pamięć podręczna na jedno liczenie) ----------
 export function przygotuj(d: Dane) {
   const osoby = new Map(d.osoby.filter(live).map((o) => [o.personId as string, o]));
@@ -141,7 +144,24 @@ export function przygotuj(d: Dane) {
     return kalkulatorUmowy(Number(o.bruttoGr ?? 0), o.forma as Forma, (o.kupGr as number | null) ?? null, parametryMiesiaca(d.parametry, m)).kosztUmowy;
   }
 
-  return { lista, osoby, mies, wpisy, entries, stawka, urlopyRoku, kosztUmowy, nazwa };
+  /** Terminy urlopów osób w roku (bez L4): kolejne dni robocze tego samego rodzaju to jeden termin, weekend i święto go nie przerywają. */
+  function terminyUrlopow(rok: string): Map<string, TerminUrlopu[]> {
+    const out = new Map<string, TerminUrlopu[]>();
+    const dni = entries.filter((e) => String(e.dzien).startsWith(rok) && isWorkday(e.dzien as string, d.dniWolne) === 1).sort((a, b) => String(a.dzien).localeCompare(String(b.dzien)));
+    for (const e of dni) {
+      const rodzaj = rodzajNieobecnosci(kodWpisu(e));
+      if (!rodzaj || rodzaj === 'L4') continue;
+      const dzien = e.dzien as string, plan = dzien > d.dzis;
+      const terminy = out.get(e.personId as string) ?? [];
+      out.set(e.personId as string, terminy);
+      const t = terminy.at(-1);
+      if (t && t.rodzaj === rodzaj && t.plan === plan && (t.do === dzien || nextWorkday(t.do, d.dniWolne) === dzien)) { t.do = dzien; t.dni += waga(e); }
+      else terminy.push({ od: dzien, do: dzien, dni: waga(e), rodzaj, plan });
+    }
+    return out;
+  }
+
+  return { lista, osoby, mies, wpisy, entries, stawka, urlopyRoku, terminyUrlopow, kosztUmowy, nazwa };
 }
 export type Przygotowane = ReturnType<typeof przygotuj>;
 

@@ -55,7 +55,9 @@ test('wstecz: zamyka okno i listę w oknie; okno zamknięte przyciskiem nie zost
   await expect(page).toHaveURL(/#fin\/przychody$/);
   await page.getByRole('button', { name: 'Przychód', exact: true }).click();
   await okno.getByRole('combobox').first().click();
+  await expect(lists(page)).toBeVisible(); // Escape ma zamknąć listę, nie okno
   await page.keyboard.press('Escape');
+  await expect(lists(page)).toHaveCount(0);
   await okno.getByRole('button', { name: 'Zamknij' }).click();
   // przejście na inny ekran tuż po zamknięciu okna nie jest cofane; „wstecz” wraca na ekran, nie na puste kroki po oknie
   await expect(okno).toHaveCount(0);

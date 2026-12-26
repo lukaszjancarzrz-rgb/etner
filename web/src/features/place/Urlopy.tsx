@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useDane } from './dane.js';
 import { MIES } from './fmt.js';
 import { przygotuj } from './model.js';
+import { TerminyUrlopow } from './TerminyUrlopow.js';
 import { TabelaSum, type Kol } from './ui.js';
 
 const KOL: Kol[] = [
@@ -10,7 +11,7 @@ const KOL: Kol[] = [
   { k: 'bezplatny', label: 'Bezpłatny', t: 'h' }, { k: 'razem', label: 'Razem nieobecności', t: 'h' }, { k: 'ustawowy', label: 'Urlop ustawowy (papier)', t: 'h' },
 ];
 
-/** Urlopy jak arkusz „Statystyki urlopów”: limit, wykorzystanie, płatne i darmowe dni, inne nieobecności; płatne dni w miesiącach. */
+/** Urlopy jak arkusz „Statystyki urlopów”: limit, wykorzystanie, płatne i darmowe dni, inne nieobecności; niżej terminy (kto kiedy) i płatne dni w miesiącach. */
 export function Urlopy({ rok }: { rok: string }) {
   const d = useDane();
   const P = useMemo(() => przygotuj(d), [d]);
@@ -29,6 +30,7 @@ export function Urlopy({ rok }: { rok: string }) {
     <div className="grid gap-6">
       <p className="text-sm text-ink-2">Dni robocze z harmonogramu w {rok} r. (pół dnia = 0,5). Urlop wypoczynkowy i na żądanie liczy się do limitu; ponad limit to dni darmowe (bez płatnego urlopu).</p>
       <TabelaSum title={`Urlopy ${rok}`} first="Osoba" cols={KOL} rows={wiersze} razem={razem} />
+      <TerminyUrlopow P={P} rok={rok} />
       <TabelaSum title="Płatne dni urlopu w miesiącach" first="Osoba" cols={[...mies, { k: 'suma', label: 'Razem', t: 'h', b: true }]} rows={platne}
         razem={Object.fromEntries([...mies.map((c) => [c.k, platne.reduce((s, r) => s + (r.v[c.k] ?? 0), 0)]), ['suma', platne.reduce((s, r) => s + (r.v.suma ?? 0), 0)]])} />
     </div>

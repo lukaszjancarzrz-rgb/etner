@@ -29,9 +29,9 @@ export function Place({ route }: { route: Route }) {
   const [mies, setMiesState] = useState(pamiec.mies ?? prev.slice(5));
   const setRok = (r: string) => { pamiec.rok = r; setRokState(r); };
   const setMies = (m: string) => { pamiec.mies = m; setMiesState(m); };
-  const months = useEntities('payroll_months'), wpisy = useEntities('payroll_entries');
-  // lata z danymi + bieżący i poprzedni miesiąc
-  const lata = [...new Set([today().slice(0, 4), prev.slice(0, 4), ...months.map((r) => String(r.miesiac).slice(0, 4)), ...wpisy.map((r) => String(r.miesiac).slice(0, 4))].filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
+  const months = useEntities('payroll_months'), wpisy = useEntities('payroll_entries'), harmonogram = useEntities('schedule_entries');
+  // lata z danymi (też z harmonogramu: urlopy zaplanowane na przyszły rok) + bieżący i poprzedni miesiąc
+  const lata = [...new Set([today().slice(0, 4), prev.slice(0, 4), ...months.map((r) => String(r.miesiac).slice(0, 4)), ...wpisy.map((r) => String(r.miesiac).slice(0, 4)), ...harmonogram.map((r) => String(r.dzien).slice(0, 4))].filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
 
   return (
     <section className={cn('mx-auto grid grid-cols-[minmax(0,1fr)] gap-4', desk ? 'max-w-[1400px] px-8 py-5' : 'max-w-3xl px-4 py-4')} aria-label="Płace">
